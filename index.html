@@ -49,6 +49,8 @@ input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1
 .cell.hot .v{color:var(--pink)}
 .extra{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-top:10px;font-size:14px;color:#c9cdd5}
 .extra:empty{display:none}
+.diag{margin-top:10px;padding-top:8px;border-top:1px dashed #ffffff26;font-size:12px;line-height:1.6;color:#9aa0ab}
+.diag:empty{display:none}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
 .ctrl button{flex:1 1 140px}
 .msg{font-size:14px;color:var(--mute);margin:6px 0 0;min-height:1.4em}
@@ -66,10 +68,13 @@ input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1
     <div class="cell"><div class="v num" id="vKcal">0<small>kcal</small></div><div class="lab" id="kcalLab">卡路里</div></div>
   </div>
   <div class="extra" id="extra"></div>
+  <div class="diag" id="diag"></div>
+  <div class="diag" id="caps"></div>
 </section>
 <div class="ctrl">
   <button class="pri" id="bConn">連線單車</button>
   <button id="bSim">試用模擬</button>
+  <button id="bTest" disabled>測試阻力控制</button>
   <button class="blue" id="bEnd" disabled>結束並儲存</button>
 </div>
 <p class="msg" id="msg"></p>
@@ -179,26 +184,42 @@ const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':
 /* ---------- live session ---------- */
 let S=null, dev=null, simT=null;
 const newSession=()=>({start:Date.now(),moving:0,dist:0,kcal:0,spd:0,cad:0,pow:null,hr:null,res:null,last:0,
-  baseDist:null,devDist:null,baseKcal:null,devKcal:null,rawDist:null,rawKcal:null,offDist:0,offKcal:0,spdSum:0,cadSum:0,powSum:0,powN:0,maxSpd:0});
+  baseDist:null,devDist:null,baseKcal:null,devKcal:null,rawDist:null,rawKcal:null,offDist:0,offKcal:0,
+  rawEl:null,elMove:0,hasEl:false,gap:null,gapAdd:0,pk:0,sampT:0,spdSum:0,cadSum:0,powSum:0,powT:0,maxSpd:0});
 
 function parseBike(dv){
   const o={};let i=0;const f=dv.getUint16(0,true);i=2;
   const u16=()=>{const v=dv.getUint16(i,true);i+=2;return v}, s16=()=>{const v=dv.getInt16(i,true);i+=2;return v};
-  if(!(f&1))o.spd=u16()/100;
-  if(f&2)u16();
-  if(f&4)o.cad=u16()/2;
-  if(f&8)u16();
-  if(f&16){o.dist=dv.getUint16(i,true)+(dv.getUint8(i+2)<<16);i+=3}
-  if(f&32)o.res=s16();
-  if(f&64)o.pow=s16();
-  if(f&128)s16();
-  if(f&256){o.kcal=u16();i+=3}
-  if(f&512)o.hr=dv.getUint8(i++);
+  try{
+    if(!(f&1))o.spd=u16()/100;
+    if(f&2)u16();
+    if(f&4)o.cad=u16()/2;
+    if(f&8)u16();
+    if(f&16){o.dist=dv.getUint16(i,true)+(dv.getUint8(i+2)<<16);i+=3}
+    if(f&32)o.res=s16();
+    if(f&64)o.pow=s16();
+    if(f&128)s16();
+    if(f&256){o.kcal=u16();i+=3}
+    if(f&512)o.hr=dv.getUint8(i++);
+    if(f&1024)i++;
+    if(f&2048)o.el=u16();
+  }catch(e){}
   return o;
+}
+/* 計時不靠「每秒數一下」（離開頁面時 Chrome 會把計時器放慢），改用：
+   1) 單車自己回傳的經過時間（有的話最準）
+   2) 沒有的話，用真實時間差；頁面被暫停的空檔，用單車里程的增加量估算那段騎了多久 */
+const avgSpd=()=>S.sampT>0?S.spdSum/S.sampT:0;
+function closeGap(){
+  const g=S.gap;S.gap=null;if(!g)return;
+  const gapT=(g.at-g.t0)/1000, v=avgSpd();
+  const adv=((S.devDist??0)-(g.dev??0))-(S.dist-g.sd);   /* 空檔期間里程增加量（扣掉恢復後已正常計算的部分） */
+  if(adv>0.003&&gapT>0){const add=Math.min(gapT, v>1?adv/(v/3600):gapT);S.moving+=add;S.gapAdd+=add}
 }
 function onData(o){
   if(!S)S=newSession();
-  S.last=Date.now();
+  S.pk++;
+  const now=Date.now(), dt=S.last?(now-S.last)/1000:0, prevDev=S.devDist;
   if(o.spd!=null)S.spd=o.spd;
   if(o.cad!=null)S.cad=o.cad;
   if(o.pow!=null)S.pow=o.pow;
@@ -213,25 +234,37 @@ function onData(o){
     if(S.baseKcal==null)S.baseKcal=o.kcal;
     else if(o.kcal<S.rawKcal){S.offKcal+=Math.max(0,S.rawKcal-S.baseKcal);S.baseKcal=0}
     S.rawKcal=o.kcal;S.devKcal=S.offKcal+Math.max(0,o.kcal-S.baseKcal)}
+  const pedal=S.spd>0||S.cad>0;
+  if(o.el!=null){
+    if(S.rawEl!=null){const d=o.el>=S.rawEl?o.el-S.rawEl:o.el;
+      const adv=S.devDist!=null&&prevDev!=null&&S.devDist>prevDev;
+      if(d>0&&d<3600&&(pedal||adv)){S.elMove+=d;S.hasEl=true}}
+    S.rawEl=o.el;
+  }
+  if(dt>0&&dt<=5){
+    if(pedal){
+      S.moving+=dt;
+      S.sampT+=dt;S.spdSum+=S.spd*dt;S.cadSum+=S.cad*dt;S.maxSpd=Math.max(S.maxSpd,S.spd);
+      S.dist+=S.spd/3600*dt;
+      if(S.pow!=null&&S.pow>0){S.powSum+=S.pow*dt;S.powT+=dt;S.kcal+=S.pow*dt/1000}
+      else S.kcal+=S.spd*0.012*dt;
+    }
+  }else if(dt>5&&!S.gap){S.gap={t0:S.last,at:now,dev:prevDev,sd:S.dist}}
+  S.last=now;
   $('bEnd').disabled=false;
 }
+const curMoving=()=>S.hasEl?Math.max(S.elMove,0):S.moving;
 const tick=setInterval(()=>{
   if(!S)return;
-  const fresh=Date.now()-S.last<3500;
-  if(!fresh){S.spd=0;S.cad=0}
-  if(fresh&&(S.cad>0||S.spd>0)){
-    S.moving++;S.spdSum+=S.spd;S.cadSum+=S.cad;S.maxSpd=Math.max(S.maxSpd,S.spd);
-    S.dist+=S.spd/3600;
-    if(S.pow!=null&&S.pow>0){S.powSum+=S.pow;S.powN++;S.kcal+=S.pow/1000*1.0}
-    else S.kcal+=S.spd*0.012;
-  }
+  if(S.gap&&Date.now()-S.gap.at>2500)closeGap();
+  if(Date.now()-S.last>=3500){S.spd=0;S.cad=0}
   render();
 },1000);
 const curDist=()=>S.devDist!=null&&S.devDist>0?S.devDist:S.dist;
 const curKcal=()=>S.devKcal!=null&&S.devKcal>0?S.devKcal:S.kcal;
 function render(){
   if(!S)return;
-  $('vTime').textContent=hms(S.moving);
+  $('vTime').textContent=hms(curMoving());
   $('vSpd').innerHTML=S.spd.toFixed(1)+'<small>km/h</small>';
   $('vCad').innerHTML=Math.round(S.cad)+'<small>rpm</small>';
   $('vDist').innerHTML=curDist().toFixed(2)+'<small>km</small>';
@@ -242,24 +275,87 @@ function render(){
   if(S.res!=null)ex.push(`阻力 <b class="num">${S.res}</b>`);
   if(S.hr)ex.push(`心率 <b class="num">${S.hr}</b>`);
   $('extra').innerHTML=ex.join('');
+  $('diag').textContent=`檢查用｜目前用：${S.hasEl?'單車的時間':'手機的時間'}｜單車回傳經過時間：${S.rawEl==null?'沒有送':S.rawEl+' 秒'}｜單車時間累計 ${hms(S.elMove)}｜手機時間累計 ${hms(S.moving)}（其中補回 ${Math.round(S.gapAdd)} 秒）｜從連線到現在 ${hms((Date.now()-S.start)/1000)}｜收到資料 ${S.pk} 筆`;
   $('state').textContent=Date.now()-S.last<3500&&(S.cad>0||S.spd>0)?'騎乘中':'暫停中';
 }
 function setConn(t,cls){$('conn').textContent=t;$('dot').className='dot'+(cls?' '+cls:'')}
 
 let manualOff=false, rcT=null;
+/* ---------- 能力檢查與阻力控制（FTMS 控制點） ---------- */
+let SVC=null, CP=null, cpWait=null, capTxt='', testLog=[];
+const RES={1:'成功',2:'單車不支援',3:'數值不被接受',4:'失敗',5:'沒拿到控制權',0:'單車沒回應',[-1]:'沒有控制點',[-2]:'寫入錯誤'};
+function cpSend(bytes){
+  if(!CP)return Promise.resolve({res:-1});
+  return new Promise(async r=>{
+    cpWait=r;setTimeout(()=>{if(cpWait===r){cpWait=null;r({res:0})}},2500);
+    try{await CP.writeValue(new Uint8Array(bytes))}catch(e){if(cpWait===r){cpWait=null;r({res:-2})}}
+  });
+}
+const bitsOf=(n,map)=>Object.keys(map).filter(b=>n&(1<<b)).map(b=>map[b]).join('、')||'無';
+async function readCaps(){
+  const out=[];
+  try{const v=await (await SVC.getCharacteristic(0x2ACC)).readValue();
+    out.push('可讀取：'+bitsOf(v.getUint32(0,true),{1:'踏頻',2:'總距離',3:'坡度',7:'阻力',9:'卡路里',10:'心率',12:'經過時間',14:'功率'}));
+    out.push('可控制：'+bitsOf(v.getUint32(4,true),{1:'坡度',2:'阻力',3:'功率(ERG)',13:'騎行模擬(坡度)',16:'目標踏頻'}));
+  }catch(e){out.push('讀不到功能表')}
+  try{const v=await (await SVC.getCharacteristic(0x2AD6)).readValue();
+    out.push(`阻力範圍：${v.getInt16(0,true)}～${v.getInt16(2,true)}（間隔 ${v.getUint16(4,true)}，原始值）`)}catch(e){out.push('阻力範圍：讀不到')}
+  try{const v=await (await SVC.getCharacteristic(0x2AD8)).readValue();
+    out.push(`功率範圍：${v.getInt16(0,true)}～${v.getInt16(2,true)} W`)}catch(e){}
+  capTxt=out.join('｜');showCaps();
+}
+function showCaps(){$('caps').textContent=capTxt?('單車能力｜'+capTxt+(testLog.length?'｜測試：'+testLog.join('，'):'')):''}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function setRes(level){
+  /* 規格是 1 byte、單位 0.1；有些車用 2 bytes。先試標準寫法，不被接受再試另一種 */
+  let r=level*10<=255?await cpSend([0x04,level*10]):{res:3};
+  if(r.res===3){const v=level*10;r=await cpSend([0x04,v&255,(v>>8)&255]);r.alt=1}
+  if(r.res===3){r=await cpSend([0x04,level]);r.alt=2}
+  return r;
+}
+const setGrade=g=>{const v=Math.round(g*100)&0xFFFF;return cpSend([0x11,0,0,v&255,v>>8,40,51])};
+$('bTest').onclick=async()=>{
+  if(!dev||!dev.gatt.connected){msg('請先連線單車。',true);return}
+  $('bTest').disabled=true;testLog=[];
+  const log=t=>{testLog.push(t);showCaps()};
+  msg('測試中：阻力會變重、再變輕，接著模擬 5% 上坡。請一邊慢慢踩感受看看。');
+  log('取得控制權 '+RES[(await cpSend([0])).res]);
+  let r=await setRes(10);log(`阻力→10 ${RES[r.res]}${r.alt?'(寫法'+r.alt+')':''}，單車回報阻力 ${S&&S.res!=null?S.res:'?'}`);
+  await wait(6000);log(`6 秒後單車回報阻力 ${S&&S.res!=null?S.res:'?'}`);
+  r=await setRes(5);log(`阻力→5 ${RES[r.res]}`);
+  await wait(4000);
+  r=await setGrade(5);log(`坡度→5% ${RES[r.res]}`);
+  await wait(6000);log(`坡度中單車回報阻力 ${S&&S.res!=null?S.res:'?'}`);
+  r=await setGrade(0);log(`坡度→0% ${RES[r.res]}`);
+  msg('測試完成，請截圖畫面上「單車能力」那幾行給我。');
+  $('bTest').disabled=false;
+};
 async function attach(){
   const srv=await dev.gatt.connect();
   const svc=await srv.getPrimaryService(0x1826);
   const ch=await svc.getCharacteristic(0x2AD2);
   ch.addEventListener('characteristicvaluechanged',e=>onData(parseBike(e.target.value)));
   await ch.startNotifications();
-  try{const cp=await svc.getCharacteristic(0x2AD9);await cp.writeValue(new Uint8Array([0]));await cp.writeValue(new Uint8Array([7]))}catch(e){}
+  SVC=svc;CP=null;
+  try{CP=await svc.getCharacteristic(0x2AD9);
+    CP.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;if(v.byteLength>=3&&v.getUint8(0)===0x80&&cpWait){const w=cpWait;cpWait=null;w({op:v.getUint8(1),res:v.getUint8(2)})}});
+    try{await CP.startNotifications()}catch(e){}
+    await cpSend([0]);await cpSend([7]);
+  }catch(e){CP=null}
+  $('bTest').disabled=false;
+  readCaps();
   stopSim();
   if(!S)S=newSession();
   if(rcT){clearInterval(rcT);rcT=null}
   setConn(dev.name||'單車已連線','on');$('bConn').textContent='中斷連線';
+  keepAwake();
 }
+/* 騎乘中讓螢幕保持亮著，減少 Chrome 把頁面暫停的機會 */
+let wl=null;
+async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(S&&document.visibilityState==='visible')keepAwake()});
 function onLost(){
+  $('bTest').disabled=true;
   setConn('已中斷，等單車醒來…');$('bConn').textContent='重新連線';
   if(manualOff){msg('已中斷連線。數據還在，可以按「結束並儲存」。');return}
   msg('連線中斷了，數據都保留著。回來直接踩，會自動接回去繼續累積。');
@@ -305,21 +401,22 @@ function feelBtns(box,get,set){box.innerHTML=FEELS.map(f=>`<button type="button"
 feelBtns($('feel'),()=>feel,v=>feel=v);
 $('bEnd').onclick=()=>{
   if(!S)return;
-  $('sum').innerHTML=`<span><b>${hms(S.moving)}</b>時間</span><span><b>${curDist().toFixed(2)}</b>km</span><span><b>${Math.round(curKcal())}</b>kcal</span><span><b>${S.moving?(S.cadSum/S.moving).toFixed(0):0}</b>平均 rpm</span>`;
+  $('sum').innerHTML=`<span><b>${hms(curMoving())}</b>時間</span><span><b>${curDist().toFixed(2)}</b>km</span><span><b>${Math.round(curKcal())}</b>kcal</span><span><b>${S.sampT?(S.cadSum/S.sampT).toFixed(0):0}</b>平均 rpm</span>`;
   $('save').classList.add('show');$('save').scrollIntoView({behavior:'smooth',block:'center'});
 };
 function endSession(){S=null;feel='';$('note').value='';[...$('feel').children].forEach(x=>x.setAttribute('aria-pressed','false'));
   $('save').classList.remove('show');$('bEnd').disabled=true;stopSim();
   ['vTime','vSpd','vCad','vDist','vKcal'].forEach(id=>$(id).firstChild.nodeValue=id==='vTime'?'00:00':id==='vDist'?'0.00':id==='vSpd'?'0.0':'0');
-  $('extra').innerHTML='';$('state').textContent='—';
+  $('extra').innerHTML='';$('diag').textContent='';$('state').textContent='—';
   if(dev&&dev.gatt.connected)S=newSession();}
 $('bSave').onclick=()=>{
   if(!S)return;
-  if(S.moving<10){msg('騎不到 10 秒，先不存喔。',true);return}
+  if(S.gap)closeGap();
+  if(curMoving()<10){msg('騎不到 10 秒，先不存喔。',true);return}
   const st=new Date(S.start);
-  rides.push({id:Date.now(),date:ymd(st),time:`${pad(st.getHours())}:${pad(st.getMinutes())}`,dur:S.moving,dist:+curDist().toFixed(2),
-    kcal:Math.round(curKcal()),avgSpd:+(S.spdSum/S.moving).toFixed(1),avgCad:Math.round(S.cadSum/S.moving),maxSpd:+S.maxSpd.toFixed(1),
-    avgPow:S.powN?Math.round(S.powSum/S.powN):null,feel,note:$('note').value.trim(),sim:!!simT});
+  rides.push({id:Date.now(),date:ymd(st),time:`${pad(st.getHours())}:${pad(st.getMinutes())}`,dur:Math.round(curMoving()),dist:+curDist().toFixed(2),
+    kcal:Math.round(curKcal()),avgSpd:S.sampT?+(S.spdSum/S.sampT).toFixed(1):null,avgCad:S.sampT?Math.round(S.cadSum/S.sampT):null,maxSpd:+S.maxSpd.toFixed(1),
+    avgPow:S.powT?Math.round(S.powSum/S.powT):null,feel,note:$('note').value.trim(),sim:!!simT});
   persist();endSession();renderAll();msg('存好了！今天辛苦了。');
 };
 $('bDrop').onclick=()=>{endSession();msg('這次沒有存。')};
