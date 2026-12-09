@@ -179,7 +179,7 @@ const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':
 /* ---------- live session ---------- */
 let S=null, dev=null, simT=null;
 const newSession=()=>({start:Date.now(),moving:0,dist:0,kcal:0,spd:0,cad:0,pow:null,hr:null,res:null,last:0,
-  baseDist:null,devDist:null,baseKcal:null,devKcal:null,spdSum:0,cadSum:0,powSum:0,powN:0,maxSpd:0});
+  baseDist:null,devDist:null,baseKcal:null,devKcal:null,rawDist:null,rawKcal:null,offDist:0,offKcal:0,spdSum:0,cadSum:0,powSum:0,powN:0,maxSpd:0});
 
 function parseBike(dv){
   const o={};let i=0;const f=dv.getUint16(0,true);i=2;
@@ -204,8 +204,15 @@ function onData(o){
   if(o.pow!=null)S.pow=o.pow;
   if(o.hr)S.hr=o.hr;
   if(o.res!=null)S.res=o.res;
-  if(o.dist!=null){if(S.baseDist==null)S.baseDist=o.dist;S.devDist=Math.max(0,(o.dist-S.baseDist)/1000)}
-  if(o.kcal!=null&&o.kcal!==0xFFFF){if(S.baseKcal==null)S.baseKcal=o.kcal;S.devKcal=Math.max(0,o.kcal-S.baseKcal)}
+  /* 單車斷線重連後會把自己的里程/卡路里歸零：偵測到數字變小，就把前一段累積起來再接著算 */
+  if(o.dist!=null){
+    if(S.baseDist==null)S.baseDist=o.dist;
+    else if(o.dist<S.rawDist){S.offDist+=Math.max(0,(S.rawDist-S.baseDist)/1000);S.baseDist=0}
+    S.rawDist=o.dist;S.devDist=S.offDist+Math.max(0,(o.dist-S.baseDist)/1000)}
+  if(o.kcal!=null&&o.kcal!==0xFFFF){
+    if(S.baseKcal==null)S.baseKcal=o.kcal;
+    else if(o.kcal<S.rawKcal){S.offKcal+=Math.max(0,S.rawKcal-S.baseKcal);S.baseKcal=0}
+    S.rawKcal=o.kcal;S.devKcal=S.offKcal+Math.max(0,o.kcal-S.baseKcal)}
   $('bEnd').disabled=false;
 }
 const tick=setInterval(()=>{
@@ -239,23 +246,39 @@ function render(){
 }
 function setConn(t,cls){$('conn').textContent=t;$('dot').className='dot'+(cls?' '+cls:'')}
 
+let manualOff=false, rcT=null;
+async function attach(){
+  const srv=await dev.gatt.connect();
+  const svc=await srv.getPrimaryService(0x1826);
+  const ch=await svc.getCharacteristic(0x2AD2);
+  ch.addEventListener('characteristicvaluechanged',e=>onData(parseBike(e.target.value)));
+  await ch.startNotifications();
+  try{const cp=await svc.getCharacteristic(0x2AD9);await cp.writeValue(new Uint8Array([0]));await cp.writeValue(new Uint8Array([7]))}catch(e){}
+  stopSim();
+  if(!S)S=newSession();
+  if(rcT){clearInterval(rcT);rcT=null}
+  setConn(dev.name||'單車已連線','on');$('bConn').textContent='中斷連線';
+}
+function onLost(){
+  setConn('已中斷，等單車醒來…');$('bConn').textContent='重新連線';
+  if(manualOff){msg('已中斷連線。數據還在，可以按「結束並儲存」。');return}
+  msg('連線中斷了，數據都保留著。回來直接踩，會自動接回去繼續累積。');
+  if(!rcT)rcT=setInterval(async()=>{
+    if(!dev||dev.gatt.connected||manualOff){clearInterval(rcT);rcT=null;return}
+    try{await attach();msg('接回來了，繼續累積中。')}catch(e){}
+  },4000);
+}
 $('bConn').onclick=async()=>{
-  if(dev&&dev.gatt.connected){dev.gatt.disconnect();return}
+  if(dev&&dev.gatt.connected){manualOff=true;dev.gatt.disconnect();return}
   if(!navigator.bluetooth){msg('這個瀏覽器不支援藍牙。請用 Android 手機的 Chrome 打開這個頁面。',true);return}
+  manualOff=false;
+  if(dev){try{setConn('連線中…');await attach();msg('接回來了，繼續累積中。');return}catch(e){}}
   try{
     msg('請在跳出的清單選 Fitable-OBB001…');
     dev=await navigator.bluetooth.requestDevice({filters:[{services:[0x1826]},{namePrefix:'Fitable'}],optionalServices:[0x1826]});
+    dev.addEventListener('gattserverdisconnected',onLost);
     setConn('連線中…');
-    const srv=await dev.gatt.connect();
-    const svc=await srv.getPrimaryService(0x1826);
-    const ch=await svc.getCharacteristic(0x2AD2);
-    ch.addEventListener('characteristicvaluechanged',e=>onData(parseBike(e.target.value)));
-    await ch.startNotifications();
-    try{const cp=await svc.getCharacteristic(0x2AD9);await cp.writeValue(new Uint8Array([0]));await cp.writeValue(new Uint8Array([7]))}catch(e){}
-    dev.addEventListener('gattserverdisconnected',()=>{setConn('已中斷');$('bConn').textContent='重新連線';msg(S&&S.moving?'連線中斷了，數據還在，可以按「結束並儲存」或重新連線繼續。':'連線中斷了。',!!S)});
-    stopSim();
-    if(!S)S=newSession();
-    setConn(dev.name||'單車已連線','on');$('bConn').textContent='中斷連線';
+    await attach();
     msg('連上了！開始踩就會自動計時。');
   }catch(e){
     setConn('尚未連線');
