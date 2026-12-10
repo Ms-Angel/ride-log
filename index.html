@@ -102,6 +102,8 @@ input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1
     <div class="pfig"><svg id="psvg" aria-label="課表進度圖"></svg></div>
     <div class="row2"><button class="pri" id="pStart">開始</button><button id="pStop" disabled>停止</button></div>
     <label class="chk"><input type="checkbox" id="vib"> 換段前 5 秒震動提醒</label>
+    <label class="chk"><input type="checkbox" id="bg"> 背景模式（實驗）：切到別的 App 也繼續換阻力</label>
+    <p class="sub" style="margin:0 0 0 28px;font-size:13px">打開後會播放無聲音訊，通知列會出現播放圖示。適合看小說、滑社群；看劇建議改用分割畫面，以免劇的聲音被暫停。</p>
     <details id="edBox">
       <summary>編輯／新增</summary>
       <p class="sub" id="edHint">以目前選的為底稿修改，存成你自己的版本。</p>
@@ -616,6 +618,28 @@ $('edUpd').onclick=()=>{const p=customs.find(c=>c.id===ED.id);if(!p)return;const
 $('edDel').onclick=()=>{const b=$('edDel');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='確定刪除？';setTimeout(()=>{b.classList.remove('sure');b.textContent='刪除這個'},3000);return}
   customs=customs.filter(c=>c.id!==ED.id);sv('ridelog.progs',customs);b.classList.remove('sure');b.textContent='刪除這個';renderMode();msg('已刪除。')};
 renderMode();
+
+/* B：單車每送一次資料就檢查要不要換段（背景時計時器會被放慢，藍牙事件可能還在） */
+let lastPT=0;
+const _onData=onData;
+onData=function(o){_onData(o);const n=Date.now();if(P&&n-lastPT>400){lastPT=n;progTick()}};
+/* C：背景模式，播放無聲音訊讓 Chrome 不暫停頁面 */
+let bgAudio=null;
+function silentWav(sec){const rate=8000,n=rate*sec,b=new ArrayBuffer(44+n),v=new DataView(b);
+  const w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
+  for(let i=0;i<n;i++)v.setUint8(44+i,128);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+$('bg').onchange=async()=>{
+  if($('bg').checked){
+    try{if(!bgAudio){bgAudio=new Audio(silentWav(10));bgAudio.loop=true}
+      await bgAudio.play();
+      try{navigator.mediaSession.metadata=new MediaMetadata({title:'騎乘紀錄・背景模式',artist:'讓課表在背景也能換阻力'})}catch(e){}
+      msg('背景模式已開啟，可以切到別的 App 了。')}
+    catch(e){$('bg').checked=false;msg('背景模式開不起來：'+e.message,true)}
+  }else{if(bgAudio)bgAudio.pause();msg('背景模式已關閉。')}
+};
 }
 </script>
 </body>
