@@ -1,0 +1,45 @@
+name: 打包 Android App
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: 把網頁放進 App
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp index.html android/app/src/main/assets/index.html
+
+      - name: 打包 APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: 改檔名
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk ride-log.apk
+
+      - name: 發佈到 Releases（手機可直接下載）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-${{ github.run_number }}
+          name: 騎乘紀錄 App 第 ${{ github.run_number }} 版
+          body: 用 Android 手機下載下面的 ride-log.apk 安裝。新版可以直接覆蓋安裝，紀錄不會不見。
+          files: ride-log.apk

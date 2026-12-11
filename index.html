@@ -55,7 +55,7 @@ input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1
 .msg.err{color:var(--acc)}
 </style>
 <h1>單車騎乘紀錄</h1>
-<p class="sub">連上 Fitable 單車，踩完存一筆，每天的努力都看得到。</p>
+<p class="sub" id="sub0">連上 Fitable 單車，踩完存一筆，每天的努力都看得到。</p>
 <section class="unit" aria-label="即時數據">
   <div class="ustat"><span><span class="dot" id="dot"></span><span id="conn">尚未連線</span></span><span id="state">—</span></div>
   <div class="big"><div class="v num" id="vTime">00:00</div><div class="lab">騎乘時間（有踩才計時）</div></div>
@@ -102,8 +102,8 @@ input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1
     <div class="pfig"><svg id="psvg" aria-label="課表進度圖"></svg></div>
     <div class="row2"><button class="pri" id="pStart">開始</button><button id="pStop" disabled>停止</button></div>
     <label class="chk"><input type="checkbox" id="vib"> 換段前 5 秒震動提醒</label>
-    <label class="chk"><input type="checkbox" id="bg"> 背景模式（實驗）：切到別的 App 也繼續換阻力</label>
-    <p class="sub" style="margin:0 0 0 28px;font-size:13px">打開後會播放無聲音訊，通知列會出現播放圖示。適合看小說、滑社群；看劇建議改用分割畫面，以免劇的聲音被暫停。</p>
+    <label class="chk" id="bgRow"><input type="checkbox" id="bg"> 背景模式（實驗）：切到別的 App 也繼續換阻力</label>
+    <p class="sub" id="bgNote" style="margin:0 0 0 28px;font-size:13px">打開後會播放無聲音訊，通知列會出現播放圖示。適合看小說、滑社群；看劇建議改用分割畫面，以免劇的聲音被暫停。</p>
     <details id="edBox">
       <summary>編輯／新增</summary>
       <p class="sub" id="edHint">以目前選的為底稿修改，存成你自己的版本。</p>
@@ -213,6 +213,8 @@ details[open]{padding-bottom:14px}
 <script>
 {
 const $=id=>document.getElementById(id);
+const NAT=typeof window.Native!=='undefined';   /* 在 Android App 裡執行時為 true */
+let natConn=false;
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseYmd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
@@ -379,6 +381,7 @@ function onLost(){
   },4000);
 }
 $('bConn').onclick=async()=>{
+  if(NAT){if(natConn||$('bConn').textContent==='取消')Native.disconnect();else{msg('連線中…踩幾下讓單車醒來。');Native.connect()}return}
   if(dev&&dev.gatt.connected){manualOff=true;dev.gatt.disconnect();return}
   if(!navigator.bluetooth){msg('這個瀏覽器不支援藍牙。請用 Android 手機的 Chrome 打開這個頁面。',true);return}
   manualOff=false;
@@ -422,7 +425,7 @@ function endSession(){if(P)stopProg();S=null;feel='';$('note').value='';[...$('f
   $('save').classList.remove('show');$('bEnd').disabled=true;stopSim();
   ['vTime','vSpd','vCad','vDist','vKcal'].forEach(id=>$(id).firstChild.nodeValue=id==='vTime'?'00:00':id==='vDist'?'0.00':id==='vSpd'?'0.0':'0');
   $('extra').innerHTML='';$('state').textContent='—';
-  if(dev&&dev.gatt.connected)S=newSession();}
+  if((dev&&dev.gatt.connected)||natConn)S=newSession();}
 $('bSave').onclick=()=>{
   if(!S)return;
   if(S.gap)closeGap();
@@ -484,14 +487,17 @@ $('list').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
 /* ---------- export ---------- */
 const xm=t=>$('xMsg').textContent=t;
 $('xCsv').onclick=()=>{
+  const nat=NAT;
   const head=['日期','開始','秒數','分鐘','距離km','卡路里','平均速度','平均踏頻','最高速度','平均功率','感覺','備註'];
   const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   const rows=rides.slice().sort((a,b)=>a.id-b.id).map(r=>[r.date,r.time,r.dur,(r.dur/60).toFixed(1),r.dist,r.kcal,r.avgSpd,r.avgCad,r.maxSpd,r.avgPow,r.feel,r.note].map(q).join(','));
   const csv='﻿'+[head.map(q).join(','),...rows].join('\n');
+  if(nat){xm(Native.saveFile(`騎乘紀錄-${ymd(new Date())}.csv`,csv));return}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`騎乘紀錄-${ymd(new Date())}.csv`;document.body.appendChild(a);a.click();a.remove();xm('已開始下載。如果沒反應，改用「複製備份文字」。')}
   catch(e){xm('這裡不能下載，請改用「複製備份文字」。')}
 };
 $('xCopy').onclick=async()=>{const t=JSON.stringify(rides);$('xTxt').value=t;
+  if(NAT){Native.copy(t);xm(`已複製 ${rides.length} 筆，可以貼到 LINE 記事本或備忘錄保存。`);return}
   try{await navigator.clipboard.writeText(t);xm(`已複製 ${rides.length} 筆，可以貼到 LINE 記事本或備忘錄保存。`)}catch(e){xm('無法自動複製，請手動長按上面的文字框全選複製。')}};
 $('xLoad').onclick=()=>{
   try{const arr=JSON.parse($('xTxt').value);if(!Array.isArray(arr))throw 0;
@@ -561,32 +567,34 @@ function drawProg(t){
   if(P)out+=`<rect x="0" y="0" width="${x(done)}" height="${H}" fill="var(--acc)" opacity=".08"/><line x1="${x(done)}" x2="${x(done)}" y1="0" y2="${H}" stroke="var(--acc)" stroke-width="2"/>`;
   svg.innerHTML=out;
 }
-const pro=new ResizeObserver(()=>drawProg(P?curMoving()-P.t0:null));pro.observe($('psvg'));
+const pT=()=>P?(P.nat?P.nt:curMoving()-P.t0):null;
+const pro=new ResizeObserver(()=>drawProg(pT()));pro.observe($('psvg'));
 
 async function applySeg(){
-  if(!P)return;const sg=P.prog.segs[P.idx];
+  if(!P||P.nat)return;const sg=P.prog.segs[P.idx];
   const r=await setRes(lvlOf(P.prog,sg));
   if(r.res!==1&&r.res!==-1&&dev&&dev.gatt.connected)msg('單車沒有接受阻力調整，請手動調到 '+lvlOf(P.prog,sg)+' 段。',true);
 }
 $('pStart').onclick=()=>{
-  if(!S&&!simT&&!(dev&&dev.gatt.connected)){msg('請先連線單車（或按試用模擬）再開始。',true);return}
+  if(!S&&!simT&&!(dev&&dev.gatt.connected)&&!natConn){msg('請先連線單車（或按試用模擬）再開始。',true);return}
   if(!S)S=newSession();
-  const p=curProg();P={prog:p,t0:curMoving(),idx:0,warned:-1};S.prog=p.name;
+  const p=curProg();P={prog:p,t0:curMoving(),idx:0,warned:-1,nat:NAT&&natConn,nt:0};S.prog=p.name;
+  if(P.nat)Native.startProgram(JSON.stringify({name:p.name,vib:$('vib').checked,segs:p.segs.map(sg=>({name:sg.name,sec:sg.sec,lvl:lvlOf(p,sg)}))}));
   $('pStart').disabled=true;$('pStop').disabled=false;
   msg(`開始「${p.name}」。有踩才會往前走，停下來課表也會等你。`);
   applySeg();progTick();
 };
-function stopProg(text){
-  if(!P)return;P=null;$('pStart').disabled=false;$('pStop').disabled=true;
-  setRes(2);if(text)msg(text);renderMode();
+function stopProg(text,fromNative){
+  if(!P)return;const wasNat=P.nat;P=null;$('pStart').disabled=false;$('pStop').disabled=true;
+  if(wasNat){if(!fromNative)Native.stopProgram()}else setRes(2);if(text)msg(text);renderMode();
 }
 $('pStop').onclick=()=>stopProg('課表已停止，阻力調回 2。');
 function progTick(){
   if(!P||!S)return;
-  const p=P.prog,t=curMoving()-P.t0,T=total(p);
-  if(t>=T){buzz([300,150,300]);stopProg(`「${p.name}」完成了！可以按「結束並儲存」。`);return}
+  const p=P.prog,t=pT(),T=total(p);
+  if(t>=T){if(!P.nat)buzz([300,150,300]);stopProg(`「${p.name}」完成了！可以按「結束並儲存」。`,P.nat);return}
   let a=0,i=0;while(i<p.segs.length-1&&t>=a+p.segs[i].sec){a+=p.segs[i].sec;i++}
-  if(i!==P.idx){P.idx=i;buzz(600);applySeg()}
+  if(i!==P.idx){P.idx=i;if(!P.nat){buzz(600);applySeg()}}
   const sg=p.segs[i],rem=a+sg.sec-t,nx=p.segs[i+1];
   $('pSeg').textContent=`${i+1}/${p.segs.length}　${sg.name}`;
   $('pLvl').textContent=segText(p,sg)+`・全部還剩 ${hms(T-t)}`;
@@ -594,7 +602,7 @@ function progTick(){
   const warn=nx&&rem<=5.5;
   $('pNext').textContent=nx?(warn?`${Math.ceil(rem)} 秒後 → ${nx.name}・${segText(p,nx)}`:`下一段：${nx.name}・${segText(p,nx)}`):'最後一段了，撐住！';
   $('pNext').className='pnext'+(warn?' warn':'');
-  if(warn&&P.warned!==i){P.warned=i;buzz(300)}
+  if(warn&&P.warned!==i){P.warned=i;if(!P.nat)buzz(300)}
   drawProg(t);
 }
 
@@ -618,6 +626,30 @@ $('edUpd').onclick=()=>{const p=customs.find(c=>c.id===ED.id);if(!p)return;const
 $('edDel').onclick=()=>{const b=$('edDel');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='確定刪除？';setTimeout(()=>{b.classList.remove('sure');b.textContent='刪除這個'},3000);return}
   customs=customs.filter(c=>c.id!==ED.id);sv('ridelog.progs',customs);b.classList.remove('sure');b.textContent='刪除這個';renderMode();msg('已刪除。')};
 renderMode();
+
+/* ---------- Android App 模式：藍牙和課表由 App 的背景服務處理 ---------- */
+if(NAT){
+  $('bgRow').style.display=$('bgNote').style.display='none';
+  $('sub0').textContent='App 版：切到別的 App，課表也會照常換阻力。';
+  window.onNative=m=>{
+    if(m.t==='data'){onData(m.d);return}
+    if(m.t==='status'){
+      natConn=m.s==='connected';
+      if(natConn){setConn(m.name||'單車已連線','on');$('bConn').textContent='中斷連線';if(!S)S=newSession()}
+      else if(m.s==='lost'){setConn('已中斷，等單車醒來…');$('bConn').textContent='重新連線'}
+      else if(m.s==='scanning'||m.s==='connecting'){setConn(m.msg||'連線中…');$('bConn').textContent='取消'}
+      else{setConn('尚未連線');$('bConn').textContent='連線單車'}
+      if(m.msg)msg(m.s==='connected'?'連上了！開始踩就會自動計時。':m.msg,m.s==='error');
+      return}
+    if(m.t==='prog'&&P&&P.nat){P.nt=m.t2;if(m.done)stopProg(`「${P.prog.name}」完成了！可以按「結束並儲存」。`,true);else progTick()}
+  };
+  try{const st=JSON.parse(Native.state()||'{}');
+    if(st.connected){natConn=true;setConn(st.name||'單車已連線','on');$('bConn').textContent='中斷連線';S=newSession();$('bEnd').disabled=false}
+    if(st.progRun&&st.prog){
+      P={prog:{name:st.prog.name,type:'res',segs:st.prog.segs.map(x=>({name:x.name,sec:x.sec,val:x.lvl}))},nat:true,nt:st.progT||0,idx:-1,warned:-1};
+      if(S)S.prog=st.prog.name;$('pStart').disabled=true;$('pStop').disabled=false;progTick()}
+  }catch(e){}
+}
 
 /* B：單車每送一次資料就檢查要不要換段（背景時計時器會被放慢，藍牙事件可能還在） */
 let lastPT=0;
