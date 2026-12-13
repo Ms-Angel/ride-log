@@ -114,6 +114,11 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { BikeService s = BikeService.inst; if (s != null) s.stopProgram(); });
         }
 
+        /** 騎乘中按 − / ＋ 手動調阻力 */
+        @JavascriptInterface public void setRes(int level) {
+            runOnUiThread(() -> { BikeService s = BikeService.inst; if (s != null && s.connected) s.setRes(level); });
+        }
+
         @JavascriptInterface public String state() {
             BikeService s = BikeService.inst;
             return s == null ? "{}" : s.state();

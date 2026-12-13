@@ -1,240 +1,394 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-style="hardware">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>單車騎乘紀錄</title>
+<script>try{const s=localStorage.getItem('ridelog.style');if(s)document.documentElement.dataset.style=JSON.parse(s)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: friendly, plain, a personal training log
-   IDEA: a bike computer head unit on the handlebar
-   PICTURE: the live readout panel with huge numbers
-   COLOUR and TYPE: white ground, ink, signal red-orange accent, blue support; Barlow Condensed digits + Noto Sans TC
-   LAYOUT: readout first, controls under it, then totals, 14-day bars, history list */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121317);--ink:light-dark(#15171c,#eceef2);--mute:light-dark(#646a75,#9aa0ab);--line:light-dark(#e3e5ea,#2a2d35);--panel:light-dark(#15171c,#1d2027);--pink:#ff5a3c;--acc:light-dark(#e2412b,#ff6a4d);--blue:light-dark(#2b59c3,#7aa2ff);--soft:light-dark(#f4f5f7,#1a1c22)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE: 安靜的騎乘座艙，上車十秒內出發
+   IDEA: 單車碼表／硬體面板：大數字、實體按鍵、細格線
+   PICTURE: 騎乘中的超大公里數＋阻力控制條
+   COLOUR and TYPE: 依規格書四套 token；數字 Barlow Condensed，中文 Noto Sans TC
+   LAYOUT: 手機單欄＋底部三分頁；900px 以上左騎乘、右紀錄／設定 */
+:root{--bg:#ECECE6;--card:#F6F6F2;--card2:#E2E2DA;--ink:#1A1A18;--mute:#6E6E66;--line:#CFCFC5;--acc:#FF4F00;--acc-ink:#fff;--km:#1A1A18;--res:#FF4F00;--good:#1F7A4C;--warn:#C98A00;
+  --r:14px;--rb:12px;--btn-sh:inset 0 1px 0 #fff8,0 2px 0 #0002;--sep:1px dashed var(--line);--lab:ui-monospace,SFMono-Regular,Consolas,monospace;--lab-tt:uppercase;--lab-ls:.06em;--cardbd:1px solid var(--line);--blur:none;--ridebd:1px solid var(--line);color-scheme:light}
+[data-style=oled]{--bg:#000;--card:#121214;--card2:#1C1C20;--ink:#fff;--mute:#8A8A93;--line:#232328;--acc:#C8FF00;--acc-ink:#000;--km:#C8FF00;--res:#FF5C39;--good:#34D399;--warn:#FBBF24;
+  --r:16px;--rb:14px;--btn-sh:none;--sep:1px solid var(--line);--lab:"Noto Sans TC",system-ui,sans-serif;--lab-tt:none;--lab-ls:0;--cardbd:1px solid transparent;--ridebd:0;color-scheme:dark}
+[data-style=glass]{--bg:radial-gradient(circle at 15% 10%,#1E3A5F 0%,#0F172A 52%,#1E1B4B 100%);--card:rgba(255,255,255,.09);--card2:rgba(255,255,255,.14);--ink:#F8FAFC;--mute:#A5B4CF;--line:rgba(255,255,255,.14);--acc:#38BDF8;--acc-ink:#082F49;--km:#7DD3FC;--res:#C4B5FD;--good:#5EEAD4;--warn:#FCD34D;
+  --r:24px;--rb:999px;--btn-sh:none;--sep:1px solid var(--line);--lab:"Noto Sans TC",system-ui,sans-serif;--lab-tt:none;--lab-ls:0;--cardbd:1px solid var(--line);--blur:blur(16px);--ridebd:1px solid var(--line);color-scheme:dark}
+[data-style=swiss]{--bg:#fff;--card:#fff;--card2:#F3F4F6;--ink:#111;--mute:#6B7280;--line:#E5E7EB;--acc:#1D4ED8;--acc-ink:#fff;--km:#111;--res:#1D4ED8;--good:#15803D;--warn:#B45309;
+  --r:0;--rb:0;--btn-sh:none;--sep:1px solid var(--line);--lab:"Noto Sans TC",system-ui,sans-serif;--lab-tt:none;--lab-ls:0;--cardbd:0;--ridebd:0;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 48px}
-h1{font-size:26px;line-height:1.1;margin:6px 0 2px;font-weight:900}
-h2{font-size:20px;margin:0 0 12px;font-weight:700}
-.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
-.num{font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-button{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:0 16px;cursor:pointer}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
-button.blue{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+html{background:var(--bg);background-attachment:fixed;min-height:100%}
+body{margin:0;color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;min-height:100vh;-webkit-tap-highlight-color:transparent}
+.num{font-family:"Barlow Condensed",Bahnschrift,"DIN Alternate",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lab{font:500 12px/1.3 var(--lab);text-transform:var(--lab-tt);letter-spacing:var(--lab-ls);color:var(--mute)}
+button{font:inherit;font-size:16px;min-height:44px;min-width:44px;border-radius:var(--rb);border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer;box-shadow:var(--btn-sh)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:700}
+button.ghost{background:transparent;box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
-input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:calc(var(--r)/2);background:var(--card);color:var(--ink)}
+.card{background:var(--card);border:var(--cardbd);border-radius:var(--r);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+[data-style=swiss] .card{border-top:1px solid var(--line)}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
-<div class="wrap">
+<body data-tab="ride" data-side="rec">
 
 <style>
-.unit{background:var(--panel);color:#f2f3f5;border-radius:22px;padding:16px 16px 18px;box-shadow:0 14px 30px -18px #000a;border:1px solid #ffffff14}
-.ustat{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#b9bec8;margin-bottom:8px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6b7280;margin-right:6px;vertical-align:1px}
-.dot.on{background:#3ddc84}.dot.sim{background:#7aa2ff}
-.big{text-align:center;padding:4px 0 10px;border-bottom:1px solid #ffffff1c}
-.big .v{font-size:clamp(64px,19vw,104px);line-height:1;font-weight:700;color:#fff}
-.lab{font-size:13px;color:#b9bec8}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
-.cell{padding:12px 6px 4px;text-align:center}
-.cell:nth-child(odd){border-right:1px solid #ffffff1c}
-.cell .v{font-size:clamp(40px,11vw,58px);line-height:1;font-weight:700}
-.cell .v small{font-size:.4em;color:#b9bec8;margin-left:3px;font-weight:500}
-.cell.hot .v{color:var(--pink)}
-.extra{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-top:10px;font-size:14px;color:#c9cdd5}
-.extra:empty{display:none}
-.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
-.ctrl button{flex:1 1 140px}
-.msg{font-size:14px;color:var(--mute);margin:6px 0 0;min-height:1.4em}
-.msg.err{color:var(--acc)}
+.app{min-height:100vh}
+.pane{padding:max(14px,env(safe-area-inset-top)) max(16px,4vw) 110px}
+#ride,#rec,#set{display:none}
+body[data-tab=ride] #ride{display:flex}
+body[data-tab=rec] #rec,body[data-tab=set] #set{display:block}
+#ride{flex-direction:column;gap:14px;min-height:100vh}
+.dtabs{display:none}
+@media(min-width:900px){
+  .app{display:grid;grid-template-columns:44fr 56fr}
+  #ride{display:flex!important;position:sticky;top:0;height:100vh;overflow-y:auto;padding-bottom:24px;border-right:var(--sep)}
+  .side{height:100vh;overflow-y:auto}
+  #rec,#set{display:none!important;padding-bottom:40px}
+  body[data-side=rec] #rec,body[data-side=set] #set{display:block!important}
+  .dtabs{display:flex;gap:6px;padding:14px max(16px,3vw) 0}
+  .nav{display:none!important}
+}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:0 16px;font-size:15px;font-weight:700}
+.pill.off{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.dot.on{background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 25%,transparent)}
+.dot.pause{background:var(--warn)}
+.badge{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;white-space:nowrap}
+.badge b{color:var(--ink);font-family:"Barlow Condensed",sans-serif;font-size:17px}
 </style>
-<h1>單車騎乘紀錄</h1>
-<p class="sub" id="sub0">連上 Fitable 單車，踩完存一筆，每天的努力都看得到。</p>
-<section class="unit" aria-label="即時數據">
-  <div class="ustat"><span><span class="dot" id="dot"></span><span id="conn">尚未連線</span></span><span id="state">—</span></div>
-  <div class="big"><div class="v num" id="vTime">00:00</div><div class="lab">騎乘時間（有踩才計時）</div></div>
-  <div class="grid">
-    <div class="cell hot"><div class="v num" id="vSpd">0.0<small>km/h</small></div><div class="lab">速度</div></div>
-    <div class="cell"><div class="v num" id="vCad">0<small>rpm</small></div><div class="lab">踏頻</div></div>
-    <div class="cell"><div class="v num" id="vDist">0.00<small>km</small></div><div class="lab">距離</div></div>
-    <div class="cell"><div class="v num" id="vKcal">0<small>kcal</small></div><div class="lab" id="kcalLab">卡路里</div></div>
+<div class="app">
+<section class="pane" id="ride" aria-label="騎乘">
+  <div class="top" id="topRow">
+    <button class="pill" id="conn"><span class="dot" id="connDot"></span><span id="connTxt">點此連線單車</span></button>
+    <span class="badge" id="streakB">連續 <b>0</b> 天</span>
   </div>
-  <div class="extra" id="extra"></div>
-</section>
-<style>
-.prog{margin-top:14px;border:1.5px solid var(--line);border-radius:20px;padding:14px}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--soft);padding:4px;border-radius:14px}
-.tabs button{border:0;background:transparent;min-height:40px}
-.tabs button[aria-selected=true]{background:var(--bg);font-weight:700;box-shadow:0 1px 4px #0002}
-.pfree{color:var(--mute);font-size:14px;margin:12px 2px 2px}
-.plist{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.plist button{flex:1 1 150px;text-align:left;padding:8px 12px;line-height:1.35}
-.plist button small{display:block;color:var(--mute);font-size:13px}
-.plist button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
-.pnow{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:14px}
-.pnow .seg{font-size:20px;font-weight:700;line-height:1.2}
-.pnow .lvl{font-size:14px;color:var(--mute)}
-.pnow .rem{font-size:44px;line-height:1;font-weight:700}
-.pnext{font-size:14px;color:var(--mute);margin-top:4px;min-height:1.4em}
-.pnext.warn{color:var(--acc);font-weight:700}
-.pfig{position:relative;height:120px;margin-top:10px}
-.pfig svg{position:absolute;inset:0;width:100%;height:100%}
-.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);margin:10px 0 0;min-height:36px}
-.chk input{width:20px;height:20px}
-.ed{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.7fr) minmax(0,.7fr) minmax(0,.8fr) 40px;gap:6px;align-items:center;margin-top:6px}
-.ed input{padding:8px;font-size:16px}
-.ed button{min-height:40px;padding:0;color:var(--mute)}
-.edh{font-size:12px;color:var(--mute)}
-</style>
-<section class="prog" aria-label="騎乘模式">
-  <div class="tabs" role="tablist" id="tabs"><button role="tab" data-m="free">自由騎</button><button role="tab" data-m="res">課表</button><button role="tab" data-m="grade">爬坡</button></div>
-  <p class="pfree" id="pfree">自由騎：阻力自己調，工具只負責記錄。</p>
-  <div id="pbox">
-    <div class="plist" id="plist"></div>
-    <div class="pnow"><div><div class="seg" id="pSeg">—</div><div class="lvl" id="pLvl"></div></div><div class="rem num" id="pRem">00:00</div></div>
-    <div class="pnext" id="pNext"></div>
-    <div class="pfig"><svg id="psvg" aria-label="課表進度圖"></svg></div>
-    <div class="row2"><button class="pri" id="pStart">開始</button><button id="pStop" disabled>停止</button></div>
-    <label class="chk"><input type="checkbox" id="vib"> 換段前 5 秒震動提醒</label>
-    <label class="chk" id="bgRow"><input type="checkbox" id="bg"> 背景模式（實驗）：切到別的 App 也繼續換阻力</label>
-    <p class="sub" id="bgNote" style="margin:0 0 0 28px;font-size:13px">打開後會播放無聲音訊，通知列會出現播放圖示。適合看小說、滑社群；看劇建議改用分割畫面，以免劇的聲音被暫停。</p>
-    <details id="edBox">
-      <summary>編輯／新增</summary>
-      <p class="sub" id="edHint">以目前選的為底稿修改，存成你自己的版本。</p>
-      <label for="edName">名稱</label><input id="edName">
-      <div class="ed edh"><span>段落名稱</span><span>分</span><span>秒</span><span id="edValH">阻力</span><span></span></div>
-      <div id="edRows"></div>
-      <div class="row2"><button id="edAdd">＋加一段</button></div>
-      <div class="row2"><button class="pri" id="edSave">存成新的</button><button id="edUpd">儲存修改</button><button id="edDel">刪除這個</button></div>
-    </details>
-  </div>
-</section>
-
-<div class="ctrl">
-  <button class="pri" id="bConn">連線單車</button>
-  <button id="bSim">試用模擬</button>
-  <button class="blue" id="bEnd" disabled>結束並儲存</button>
-</div>
-<p class="msg" id="msg"></p>
 
 <style>
-.save{display:none;border:1.5px solid var(--acc);border-radius:18px;padding:16px;margin:14px 0}
-.save.show{display:block}
-.sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:12px;font-size:15px}
-.sum b{font-family:"Barlow Condensed",sans-serif;font-size:24px;margin-right:3px}
-.feel{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
-.feel button{flex:1 1 90px;font-size:15px}
-.feel button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-.row2{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.row2 button{flex:1 1 120px}
-label{font-size:14px;color:var(--mute);display:block;margin:8px 0 4px}
+.hello{margin:4px 0 0}
+.hello .a{font-size:15px;color:var(--mute)}
+.hello .a b{font-family:"Barlow Condensed",sans-serif;font-size:22px;color:var(--ink)}
+.hello h1{margin:0;font-size:30px;line-height:1.15;font-weight:900}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:var(--card2);border-radius:calc(var(--rb) + 4px)}
+[data-style=glass] .seg{border-radius:999px}
+.seg button{border:0;background:transparent;box-shadow:none;min-height:42px;font-weight:500}
+.seg button[aria-selected=true]{background:var(--card);box-shadow:var(--btn-sh),0 1px 3px #0001;font-weight:700}
+[data-style=oled] .seg button[aria-selected=true]{background:var(--acc);color:var(--acc-ink)}
+.freec{padding:22px 16px;text-align:center}
+.freec p{margin:0 0 14px;color:var(--mute)}
+.stepper{display:flex;align-items:center;justify-content:center;gap:14px}
+.stepper button{width:48px;height:48px;padding:0;font-size:26px;font-weight:700;border-radius:calc(var(--rb) + 2px)}
+[data-style=glass] .stepper button{border-radius:50%}
+.stepper .v{min-width:110px;text-align:center}
+.stepper .v b{font-family:"Barlow Condensed",sans-serif;font-size:40px;line-height:1;color:var(--res)}
+.plist{display:flex;flex-direction:column;gap:8px}
+.pc{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 14px;min-height:58px;width:100%}
+.pc .t{font-weight:700;line-height:1.3}
+.pc small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.pc svg{width:56px;height:20px;flex:none}
+.pc[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.prow{display:flex;justify-content:flex-end}
+.prow button{font-size:14px;min-height:40px}
+.go{margin-top:auto;padding-top:6px}
+.go button{width:100%;min-height:58px;font-size:19px}
 </style>
-<section class="save" id="save" aria-label="儲存這次騎乘">
-  <h2>這次騎得如何？</h2>
-  <div class="sum" id="sum"></div>
-  <label>今天感覺</label>
-  <div class="feel" id="feel"></div>
-  <label for="note">備註（可不填）</label>
-  <textarea id="note" rows="2" placeholder="例如：邊看劇邊踩、腳有點痠"></textarea>
-  <div class="row2"><button class="pri" id="bSave">儲存</button><button id="bDrop">不存了</button></div>
-</section>
-
-<style>
-.band{margin-top:30px}
-.tot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.tc{background:var(--soft);border-radius:14px;padding:12px}
-.tc .k{font-size:13px;color:var(--mute)}
-.tc .v{font-size:32px;line-height:1.1;font-weight:700}
-.tc .s{font-size:13px;color:var(--mute)}
-.bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:150px;margin-top:16px;border-bottom:1.5px solid var(--line)}
-.bar{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
-.bar i{display:block;background:var(--acc);border-radius:5px 5px 0 0;min-height:0}
-.bar.today i{background:var(--blue)}
-.bar b{font-size:11px;font-weight:500;text-align:center;color:var(--mute);font-family:"Barlow Condensed",sans-serif}
-.bx{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;font-size:11px;color:var(--mute);text-align:center;margin-top:4px}
-@media(max-width:420px){.tc .v{font-size:26px}.bar b{display:none}}
-</style>
-<section class="band" aria-label="統計">
-  <h2>累積</h2>
-  <div class="tot" id="tot"></div>
-  <div class="bars" id="bars" aria-label="近 14 天騎乘分鐘數"></div>
-  <div class="bx" id="bx"></div>
-  <p class="sub" style="margin-top:6px">近 14 天每日騎乘分鐘數，藍色是今天</p>
-</section>
-
-<style>
-.day{border-top:1.5px solid var(--line);padding:10px 0}
-.dh{display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px}
-.dh span{color:var(--mute);font-weight:500;font-size:14px}
-.ride{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:6px 0;align-items:center}
-.ride .m{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:15px}
-.ride .n{grid-column:1/2;font-size:14px;color:var(--mute)}
-.ride button{min-height:36px;font-size:13px;padding:0 10px;color:var(--mute)}
-.ride button.sure,#edDel.sure{color:#fff;background:var(--acc);border-color:var(--acc)}
-.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--ink)}
-.empty{color:var(--mute);padding:18px 0;text-align:center}
-details{border:1.5px solid var(--line);border-radius:14px;padding:0 14px;margin-top:12px}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
-details[open]{padding-bottom:14px}
-.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
-</style>
-<section class="band" aria-label="紀錄">
-  <h2>騎乘紀錄</h2>
-  <div id="list"></div>
-  <details>
-    <summary>手動補登一筆</summary>
-    <div class="f2">
-      <div><label for="mDate">日期</label><input type="date" id="mDate"></div>
-      <div><label for="mMin">分鐘</label><input type="number" id="mMin" inputmode="decimal" min="0"></div>
-      <div><label for="mKm">距離（km）</label><input type="number" id="mKm" inputmode="decimal" min="0" step="0.01"></div>
-      <div><label for="mKcal">卡路里</label><input type="number" id="mKcal" inputmode="numeric" min="0"></div>
+  <div id="ready" style="display:contents">
+    <div class="hello"><div class="a">本週已騎 <b id="wkKm">0.0</b> km</div><h1>今天怎麼騎？</h1></div>
+    <div class="seg" role="tablist" id="modes"><button role="tab" data-m="free">自由騎</button><button role="tab" data-m="res">課表</button><button role="tab" data-m="grade">爬坡</button></div>
+    <div class="card freec" id="freeCard">
+      <p>踩踏即自動計時</p>
+      <div class="lab" style="margin-bottom:6px">起始阻力</div>
+      <div class="stepper"><button id="slMinus" aria-label="起始阻力減一">−</button><div class="v">Lv.<b class="num" id="slV">4</b></div><button id="slPlus" aria-label="起始阻力加一">＋</button></div>
     </div>
-    <label>感覺</label><div class="feel" id="mFeel"></div>
-    <label for="mNote">備註</label><input id="mNote">
-    <div class="row2"><button class="pri" id="mAdd">新增</button></div>
-  </details>
-  <details>
-    <summary>匯出與備份</summary>
-    <p class="sub">資料只存在這支手機的瀏覽器裡。偶爾備份一下比較安心。</p>
-    <div class="row2"><button id="xCsv">下載 Excel 用的 CSV</button><button id="xCopy">複製備份文字</button></div>
-    <label for="xTxt">備份文字（還原時把之前複製的內容貼進來）</label>
-    <textarea id="xTxt" rows="4"></textarea>
-    <div class="row2"><button id="xLoad">用上面的文字還原</button></div>
-    <p class="msg" id="xMsg"></p>
-  </details>
+    <div id="progPick" hidden>
+      <div class="plist" id="plist"></div>
+      <div class="prow"><button class="ghost" id="openEd">＋ 編輯／新增課表</button></div>
+    </div>
+    <div class="go"><button class="pri" id="go">先連線單車再開始</button></div>
+  </div>
+
+<style>
+.rtop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rstate{display:flex;align-items:center;gap:8px;font-weight:700}
+.mpill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:0 6px 0 14px;font-size:14px;min-height:40px;background:var(--card);max-width:62%}
+.mpill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpill button{min-height:32px;min-width:32px;font-size:13px;padding:0 10px;border-radius:999px;box-shadow:none;background:var(--card2);border:0}
+.cock{border:var(--ridebd);border-radius:var(--r);padding:18px 16px;background:var(--card);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
+[data-style=oled] .cock{background:transparent;padding:8px 0}
+[data-style=swiss] .cock{border-top:2px solid #111;border-radius:0;background:transparent;padding:14px 0}
+.big{display:flex;align-items:baseline;gap:8px}
+.big .v{font-size:clamp(64px,22vw,104px);line-height:.95;font-weight:700;color:var(--km)}
+.big .u{font-size:22px;color:var(--mute);font-family:"Barlow Condensed",sans-serif}
+.tm{display:flex;align-items:baseline;gap:10px;margin-top:8px;padding-top:10px;border-top:var(--sep)}
+.tm .v{font-size:clamp(36px,10vw,46px);line-height:1;font-weight:600}
+.secl{margin-top:10px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 14px}
+.secl b{font-family:"Barlow Condensed",sans-serif;font-size:18px;color:var(--ink);font-weight:600}
+.pbox{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--card);transition:box-shadow .3s}
+[data-style=swiss] .pbox{border-width:1px 0;border-radius:0}
+.pbox .l{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.pbox .l b{font-weight:700}
+.pbar{display:block;width:100%;height:32px;margin-top:8px}
+.pwarn{margin-top:8px;font-weight:700;color:var(--acc);font-size:15px}
+[data-style=hardware] .pwarn,[data-style=swiss] .pwarn{color:var(--res)}
+.pbox.warn{border-color:var(--acc);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 35%,transparent)}}
+.resc{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px}
+.resc button{width:56px;height:56px;padding:0;font-size:30px;font-weight:700;border-radius:calc(var(--rb) + 2px)}
+[data-style=glass] .resc button{border-radius:50%}
+.resc .c{text-align:center}
+.resc .c b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:46px;line-height:1;color:var(--res)}
+.endb{margin-top:auto}
+.endb button{width:100%;min-height:56px;font-size:18px;font-weight:700}
+</style>
+  <div id="riding" style="display:contents" hidden>
+    <div class="rtop">
+      <div class="rstate"><span class="dot on" id="rDot"></span><span id="rTxt">騎乘中</span></div>
+      <div class="mpill" id="mPill"><span id="mName">自由騎</span><button id="stopProg" hidden>停止課表</button></div>
+    </div>
+    <div class="cock">
+      <div class="big"><span class="v num" id="vKm">0.00</span><span class="u">km</span></div>
+      <div class="tm"><span class="v num" id="vTime">00:00</span><span class="lab">騎乘時間</span></div>
+      <div class="secl" id="vSec" hidden></div>
+    </div>
+    <div class="pbox" id="pBox" hidden>
+      <div class="l"><span id="pSeg">第 1/5 段・暖身</span><span>剩 <b class="num" id="pRem">00:00</b></span></div>
+      <svg class="pbar" id="pBar" aria-label="課表進度"></svg>
+      <div class="pwarn" id="pWarn" hidden></div>
+    </div>
+    <div class="card resc">
+      <button id="rMinus" aria-label="阻力減一">−</button>
+      <div class="c"><span class="lab">目前阻力</span><b id="rLv">LV.04</b></div>
+      <button id="rPlus" aria-label="阻力加一">＋</button>
+    </div>
+    <div class="endb"><button class="pri" id="bEnd">結束並儲存</button></div>
+  </div>
+</section>
+
+<div class="side">
+<div class="dtabs" role="tablist"><button class="ghost" data-side="rec">紀錄與統計</button><button class="ghost" data-side="set">設定與備份</button></div>
+<style>
+.dtabs button[aria-selected=true]{background:var(--card);font-weight:700;box-shadow:var(--btn-sh)}
+.ph{display:flex;justify-content:space-between;align-items:center;margin:4px 0 14px}
+.ph h2{margin:0;font-size:28px;font-weight:900}
+.sum{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.sum .card{padding:14px}
+.sum .k{font-size:clamp(44px,13vw,60px);line-height:1;font-weight:700;color:var(--km)}
+.sum .k small{font-size:20px;color:var(--mute);margin-left:4px}
+.sum .st{font-size:clamp(40px,11vw,54px);line-height:1;font-weight:700;color:var(--acc)}
+[data-style=hardware] .sum .st,[data-style=swiss] .sum .st{color:var(--res)}
+.sum2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px;font-size:14px;color:var(--mute)}
+.sum2 b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:24px;color:var(--ink);font-weight:600;line-height:1.15}
+.chart{margin-top:14px;padding:14px}
+.chh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.chh .sel{font-weight:700;font-size:15px}
+.tog{display:inline-flex;background:var(--card2);border-radius:999px;padding:3px}
+.tog button{min-height:34px;min-width:52px;font-size:14px;border:0;background:transparent;box-shadow:none;border-radius:999px;padding:0 12px}
+.tog button[aria-pressed=true]{background:var(--card);font-weight:700;box-shadow:0 1px 3px #0002}
+.bars{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:140px;margin-top:12px;border-bottom:1px solid var(--line)}
+.bar{height:100%;display:flex;align-items:flex-end;background:none;border:0;box-shadow:none;padding:0;min-width:0;min-height:0;border-radius:0}
+.bar i{display:block;width:100%;background:var(--card2);border-radius:4px 4px 0 0;min-height:2px}
+.bar.has i{background:color-mix(in srgb,var(--acc) 55%,var(--card2))}
+.bar[aria-pressed=true] i{background:var(--acc)}
+.bx{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;font-size:12px;color:var(--mute);text-align:center;margin-top:4px}
+.day{margin-top:18px}
+.dh{display:flex;justify-content:space-between;font-weight:700;padding-bottom:6px;border-bottom:var(--sep)}
+.dh span{color:var(--mute);font-weight:500;font-size:14px}
+.ride{padding:10px 0;border-bottom:var(--sep)}
+.r1{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.r1 .km{font-size:28px;font-weight:700;line-height:1}
+.r1 .km small{font-size:15px;color:var(--mute);margin-left:2px}
+.r1 .t{font-size:20px;font-weight:600}
+.r1 .tag{margin-left:auto}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--card2);color:var(--ink)}
+.r2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;font-size:13px;color:var(--mute)}
+.r2 button{min-height:36px;font-size:13px;padding:0 10px;color:var(--mute);flex:none}
+button.sure{color:#fff!important;background:#D9381E!important;border-color:#D9381E!important}
+.empty{color:var(--mute);padding:28px 0;text-align:center}
+</style>
+<section class="pane" id="rec" aria-label="紀錄">
+  <div class="ph"><h2>紀錄</h2><button id="openMan">＋ 補登</button></div>
+  <div class="sum">
+    <div class="card"><div class="lab">本週累積</div><div class="k num" id="sWk">0.0<small>km</small></div></div>
+    <div class="card"><div class="lab">連續天數</div><div class="st num" id="sStreak">0</div><div style="font-size:13px;color:var(--mute)" id="sToday">今天還沒騎</div></div>
+  </div>
+  <div class="sum2" id="sum2"></div>
+  <div class="card chart">
+    <div class="chh"><span class="sel" id="chSel">—</span><span class="tog" id="chTog"><button data-k="km" aria-pressed="true">公里</button><button data-k="min" aria-pressed="false">分鐘</button></span></div>
+    <div class="bars" id="bars"></div>
+    <div class="bx" id="bx"></div>
+  </div>
+  <div id="list"></div>
+</section>
+
+<style>
+.sec{padding:16px;margin-bottom:12px}
+.sec h3{margin:0 0 12px;font-size:17px}
+.styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sw{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;min-height:84px;text-align:left;border-radius:12px}
+.sw i{display:flex;gap:4px}
+.sw i span{width:22px;height:22px;border-radius:6px;border:1px solid #0002}
+.sw[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-bottom:var(--sep)}
+.row:last-child{border-bottom:0}
+.row .d{font-size:13px;color:var(--mute)}
+.sw2{position:relative;width:52px;height:30px;flex:none}
+.sw2 input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;z-index:1}
+.sw2 span{position:absolute;inset:0;border-radius:999px;background:var(--card2);border:1px solid var(--line);transition:.2s}
+.sw2 span::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:.2s}
+.sw2 input:checked+span{background:var(--acc);border-color:var(--acc)}
+.sw2 input:checked+span::after{left:25px}
+.sw2 input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.bk{display:flex;flex-direction:column;gap:8px}
+.bk button{width:100%}
+</style>
+<section class="pane" id="set" aria-label="設定">
+  <div class="ph"><h2>設定</h2></div>
+  <div class="card sec">
+    <h3>外觀風格</h3>
+    <div class="styles" id="styles"></div>
+  </div>
+  <div class="card sec">
+    <h3>裝置與騎乘</h3>
+    <div class="row"><div><div id="devName">尚未連線</div><div class="d" id="devSub">Fitable-OBB001</div></div><button id="devBtn">連線</button></div>
+    <label class="row"><div>換段前 5 秒震動提醒</div><span class="sw2"><input type="checkbox" id="tVib"><span></span></span></label>
+    <label class="row"><div>極簡儀表<div class="d">只顯示距離／時間／阻力</div></div><span class="sw2"><input type="checkbox" id="tMin"><span></span></span></label>
+    <label class="row"><div>試用模擬模式<div class="d">沒有單車也能看畫面</div></div><span class="sw2"><input type="checkbox" id="tSim"><span></span></span></label>
+    <label class="row" id="bgRow"><div>網頁背景無聲音訊保活<div class="d">切到別的 App 也繼續換阻力（實驗）</div></div><span class="sw2"><input type="checkbox" id="tBg"><span></span></span></label>
+  </div>
+  <div class="card sec">
+    <h3>資料備份與匯出</h3>
+    <div class="bk">
+      <button id="xCsv">下載 Excel（CSV）</button>
+      <button id="xCopy">複製備份文字（JSON）</button>
+      <button id="xOpen">從備份文字還原</button>
+      <div id="xBox" hidden><textarea id="xTxt" rows="4" placeholder="把之前複製的備份文字貼在這裡"></textarea><button class="pri" id="xLoad" style="width:100%;margin-top:8px">還原</button></div>
+    </div>
+  </div>
+  <p class="d" style="font-size:13px;color:var(--mute);text-align:center" id="verTxt">資料只存在這支手機裡，偶爾備份比較安心。</p>
 </section>
 </div>
+</div>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:6px 8px max(12px,env(safe-area-inset-bottom));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+[data-style=glass] .nav{background:rgba(15,23,42,.75)}
+.nav button{border:0;background:transparent;box-shadow:none;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--mute);border-radius:12px}
+.nav button svg{width:22px;height:22px}
+.nav button[aria-selected=true]{color:var(--ink);font-weight:700}
+.nav button[aria-selected=true] svg{color:var(--acc)}
+[data-style=hardware] .nav button[aria-selected=true] svg,[data-style=swiss] .nav button[aria-selected=true] svg{color:var(--res)}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:60;max-width:min(92vw,460px);padding:12px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:15px;opacity:0;pointer-events:none;transition:.25s;box-shadow:0 8px 24px #0004}
+[data-style=glass] .toast{color:#0F172A}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{border:2px solid var(--acc);background:var(--card);color:var(--ink)}
+@media(min-width:900px){.toast{bottom:28px}}
+.shade{position:fixed;inset:0;z-index:40;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;max-height:92vh;overflow-y:auto;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:18px 18px max(16px,env(safe-area-inset-bottom));animation:up .22s ease-out}
+[data-style=glass] .sheet{background:#16213A}
+[data-style=swiss] .sheet{border-radius:0;border-top:2px solid #111}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(min-width:900px){.shade{align-items:center}.sheet{border-radius:var(--r);max-height:86vh}[data-style=swiss] .sheet{border-radius:0}}
+.sheet h3{margin:0 0 14px;font-size:22px;font-weight:900}
+.sh3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sh3 div{background:var(--card2);border-radius:calc(var(--r)/1.5);padding:10px}
+.sh3 b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1.05}
+.feel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 12px}
+.feel button{padding:0 4px;font-size:15px;border-radius:999px}
+.feel button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:700}
+.sact{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:14px}
+.fl{font-size:13px;color:var(--mute);display:block;margin:10px 0 4px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.edprev{display:block;width:100%;height:70px;background:var(--card2);border-radius:calc(var(--r)/1.5);margin-bottom:4px}
+.edc{border:1px solid var(--line);border-radius:calc(var(--r)/1.5);padding:8px;margin-top:8px}
+.edc .a{display:flex;gap:6px}
+.edc .a button{flex:none;width:44px;padding:0;color:var(--mute)}
+.edc .b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.edc .b label{font-size:12px;color:var(--mute)}
+.edc input{padding:8px}
+.edact{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.edact button{flex:1 1 120px}
+</style>
+<nav class="nav" role="tablist" id="nav">
+  <button data-tab="ride" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l2 8M13 5h3"/></svg>騎乘</button>
+  <button data-tab="rec" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>紀錄</button>
+  <button data-tab="set" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>設定</button>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="shade" id="saveSheet" hidden><div class="sheet" role="dialog" aria-label="本次騎乘完成">
+  <h3>本次騎乘完成</h3>
+  <div class="sh3" id="saveSum"></div>
+  <span class="fl">今天感覺（可不選）</span>
+  <div class="feel" id="feel"></div>
+  <input id="note" placeholder="例如：邊看小說邊踩、腳有點痠" aria-label="備註">
+  <div class="sact"><button id="bDrop">不存了</button><button class="pri" id="bSave">儲存這筆紀錄</button></div>
+</div></div>
+
+<div class="shade" id="manSheet" hidden><div class="sheet" role="dialog" aria-label="補登一筆">
+  <h3>補登一筆</h3>
+  <div class="f2">
+    <div><label class="fl" for="mDate">日期</label><input type="date" id="mDate"></div>
+    <div><label class="fl" for="mMin">分鐘</label><input type="number" id="mMin" inputmode="decimal" min="0"></div>
+    <div><label class="fl" for="mKm">距離（km）</label><input type="number" id="mKm" inputmode="decimal" min="0" step="0.01"></div>
+    <div><label class="fl" for="mKcal">卡路里</label><input type="number" id="mKcal" inputmode="numeric" min="0"></div>
+  </div>
+  <span class="fl">感覺</span><div class="feel" id="mFeel"></div>
+  <input id="mNote" placeholder="備註（可不填）" aria-label="備註">
+  <div class="sact"><button id="mCancel">取消</button><button class="pri" id="mAdd">新增</button></div>
+</div></div>
+
+<div class="shade" id="edSheet" hidden><div class="sheet" role="dialog" aria-label="編輯課表">
+  <h3 id="edTitle">編輯課表</h3>
+  <svg class="edprev" id="edPrev" aria-label="課表預覽"></svg>
+  <label class="fl" for="edName">名稱</label><input id="edName">
+  <div id="edRows"></div>
+  <button id="edAdd" style="width:100%;margin-top:8px">＋ 加一段</button>
+  <div class="edact"><button class="pri" id="edSave">存成新的</button><button id="edUpd">儲存修改</button><button id="edDel">刪除這個</button><button id="edClose">關閉</button></div>
+</div></div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
 const NAT=typeof window.Native!=='undefined';   /* 在 Android App 裡執行時為 true */
-let natConn=false;
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseYmd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
-const hms=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${pad(m)}:${pad(x)}`:`${pad(m)}:${pad(x)}`};
+const hms=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${pad(m)}:${pad(x)}`:`${pad(m)}:${pad(x)}`};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clampLv=v=>Math.max(1,Math.min(32,Math.round(v)));
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const FEELS=['很輕鬆','剛剛好','有點累','很操'];
 const KEY='ridelog.v1';
-let rides=[];
-try{rides=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){rides=[]}
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(rides));return true}catch(e){msg('這個瀏覽器存不了資料，記得用「複製備份文字」保存',true);return false}};
-const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
+let rides=ld(KEY,[]);if(!Array.isArray(rides))rides=[];
 
-/* ---------- live session ---------- */
-let S=null, dev=null, simT=null;
+/* ---------- Toast ---------- */
+let toastT=null;
+function toast(t,err){const el=$('toast');el.textContent=t;el.className='toast show'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>{el.className='toast'+(err?' err':'')},err?4500:3000)}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(rides));return true}catch(e){toast('這裡存不了資料，記得用「複製備份文字」保存',true);return false}};
+
+/* ---------- 偏好 ---------- */
+let pref={vib:ld('ridelog.vib',true),min:ld('ridelog.minimal',true),startLv:ld('ridelog.startLv',4)};
+let mode=ld('ridelog.mode','free'), sel=ld('ridelog.sel',{res:'b1',grade:'b4'}), customs=ld('ridelog.progs',[]);
+if(!['free','res','grade'].includes(mode))mode='free';
+
+/* ---------- 騎乘資料（計時、里程，與舊版相同） ---------- */
+let S=null, dev=null, simT=null, natConn=false, riding=false, tgtLv=pref.startLv, tgtAt=0;
 const newSession=()=>({start:Date.now(),moving:0,dist:0,kcal:0,spd:0,cad:0,pow:null,hr:null,res:null,last:0,
   baseDist:null,devDist:null,baseKcal:null,devKcal:null,rawDist:null,rawKcal:null,offDist:0,offKcal:0,
-  rawEl:null,elMove:0,hasEl:false,gap:null,gapAdd:0,pk:0,sampT:0,spdSum:0,cadSum:0,powSum:0,powT:0,maxSpd:0});
-
+  rawEl:null,elMove:0,hasEl:false,gap:null,gapAdd:0,pk:0,sampT:0,spdSum:0,cadSum:0,powSum:0,powT:0,maxSpd:0,resSum:0,resT:0,prog:''});
 function parseBike(dv){
-  const o={};let i=0;const f=dv.getUint16(0,true);i=2;
+  const o={};let i=2;const f=dv.getUint16(0,true);
   const u16=()=>{const v=dv.getUint16(i,true);i+=2;return v}, s16=()=>{const v=dv.getInt16(i,true);i+=2;return v};
   try{
     if(!(f&1))o.spd=u16()/100;
@@ -252,15 +406,12 @@ function parseBike(dv){
   }catch(e){}
   return o;
 }
-/* 計時不靠「每秒數一下」（離開頁面時 Chrome 會把計時器放慢），改用：
-   1) 單車自己回傳的經過時間（有的話最準）
-   2) 沒有的話，用真實時間差；頁面被暫停的空檔，用單車里程的增加量估算那段騎了多久 */
 const avgSpd=()=>S.sampT>0?S.spdSum/S.sampT:0;
 function closeGap(){
   const g=S.gap;S.gap=null;if(!g)return;
   const gapT=(g.at-g.t0)/1000, v=avgSpd();
-  const adv=((S.devDist??0)-(g.dev??0))-(S.dist-g.sd);   /* 空檔期間里程增加量（扣掉恢復後已正常計算的部分） */
-  if(adv>0.003&&gapT>0){const add=Math.min(gapT, v>1?adv/(v/3600):gapT);S.moving+=add;S.gapAdd+=add}
+  const adv=((S.devDist??0)-(g.dev??0))-(S.dist-g.sd);
+  if(adv>0.003&&gapT>0){const add=Math.min(gapT,v>1?adv/(v/3600):gapT);S.moving+=add;S.gapAdd+=add}
 }
 function onData(o){
   if(!S)S=newSession();
@@ -271,7 +422,7 @@ function onData(o){
   if(o.pow!=null)S.pow=o.pow;
   if(o.hr)S.hr=o.hr;
   if(o.res!=null)S.res=o.res;
-  /* 單車斷線重連後會把自己的里程/卡路里歸零：偵測到數字變小，就把前一段累積起來再接著算 */
+  /* 單車斷線重連後會把里程／卡路里歸零：數字變小就把前一段累積起來再接著算 */
   if(o.dist!=null){
     if(S.baseDist==null)S.baseDist=o.dist;
     else if(o.dist<S.rawDist){S.offDist+=Math.max(0,(S.rawDist-S.baseDist)/1000);S.baseDist=0}
@@ -291,45 +442,48 @@ function onData(o){
     if(pedal){
       S.moving+=dt;
       S.sampT+=dt;S.spdSum+=S.spd*dt;S.cadSum+=S.cad*dt;S.maxSpd=Math.max(S.maxSpd,S.spd);
+      const rl=S.res!=null?S.res:tgtLv;S.resSum+=rl*dt;S.resT+=dt;
       S.dist+=S.spd/3600*dt;
       if(S.pow!=null&&S.pow>0){S.powSum+=S.pow*dt;S.powT+=dt;S.kcal+=S.pow*dt/1000}
       else S.kcal+=S.spd*0.012*dt;
     }
   }else if(dt>5&&!S.gap){S.gap={t0:S.last,at:now,dev:prevDev,sd:S.dist}}
   S.last=now;
-  $('bEnd').disabled=false;
+  /* 自由騎：偵測到踩踏就自動進入騎乘中 */
+  if(!riding&&pedal&&mode==='free'&&isConn()){startRide(false)}
+  if(P&&now-lastPT>400){lastPT=now;progTick()}
 }
-const curMoving=()=>S.hasEl?Math.max(S.elMove,0):S.moving;
-const tick=setInterval(()=>{
-  if(!S)return;
-  if(S.gap&&Date.now()-S.gap.at>2500)closeGap();
-  if(Date.now()-S.last>=3500){S.spd=0;S.cad=0}
-  render();
-  if(typeof progTick==='function')progTick();
-},1000);
-const curDist=()=>S.devDist!=null&&S.devDist>0?S.devDist:S.dist;
-const curKcal=()=>S.devKcal!=null&&S.devKcal>0?S.devKcal:S.kcal;
-function render(){
-  if(!S)return;
-  $('vTime').textContent=hms(curMoving());
-  $('vSpd').innerHTML=S.spd.toFixed(1)+'<small>km/h</small>';
-  $('vCad').innerHTML=Math.round(S.cad)+'<small>rpm</small>';
-  $('vDist').innerHTML=curDist().toFixed(2)+'<small>km</small>';
-  $('vKcal').innerHTML=Math.round(curKcal())+'<small>kcal</small>';
-  $('kcalLab').textContent=S.devKcal>0?'卡路里':'卡路里（估算）';
-  const ex=[];
-  if(S.pow!=null)ex.push(`功率 <b class="num">${S.pow}</b> W`);
-  if(S.res!=null)ex.push(`阻力 <b class="num">${S.res}</b>`);
-  if(S.hr)ex.push(`心率 <b class="num">${S.hr}</b>`);
-  $('extra').innerHTML=ex.join('');
-  $('state').textContent=Date.now()-S.last<3500&&(S.cad>0||S.spd>0)?'騎乘中':'暫停中';
-}
-function setConn(t,cls){$('conn').textContent=t;$('dot').className='dot'+(cls?' '+cls:'')}
+let lastPT=0;
+const curMoving=()=>S?(S.hasEl?Math.max(S.elMove,0):S.moving):0;
+const curDist=()=>S?(S.devDist!=null&&S.devDist>0?S.devDist:S.dist):0;
+const curKcal=()=>S?(S.devKcal!=null&&S.devKcal>0?S.devKcal:S.kcal):0;
+const isConn=()=>!!((dev&&dev.gatt&&dev.gatt.connected)||natConn||simT);
+const pedaling=()=>S&&Date.now()-S.last<3500&&(S.cad>0||S.spd>0);
 
-let manualOff=false, rcT=null;
-/* ---------- 能力檢查與阻力控制（FTMS 控制點） ---------- */
-let SVC=null, CP=null, cpWait=null;
-const RES={1:'成功',2:'單車不支援',3:'數值不被接受',4:'失敗',5:'沒拿到控制權',0:'單車沒回應',[-1]:'沒有控制點',[-2]:'寫入錯誤'};
+/* ---------- 連線狀態 ---------- */
+let connState='off', discArm=0;
+function setConn(st,name){
+  connState=st;const t=$('connTxt'),b=$('conn'),d=$('connDot');
+  b.className='pill'+(st==='off'?' off':'');d.className='dot'+(st==='on'||st==='sim'?' on':st==='lost'||st==='busy'?' pause':'');
+  t.textContent=st==='on'?`${name||'Fitable'} 已連線`:st==='sim'?'模擬模式':st==='busy'?'連線中…':st==='lost'?'已中斷，等單車醒來…':'點此連線單車';
+  $('devName').textContent=st==='on'?(name||'Fitable'):st==='sim'?'模擬模式':st==='busy'?'連線中…':st==='lost'?'已中斷，等單車醒來':'尚未連線';
+  $('devBtn').textContent=st==='on'||st==='sim'?'中斷':st==='busy'?'取消':'連線';
+  if(st==='on'||st==='sim'){if(!S)S=newSession()}
+  renderGo();
+}
+function connClick(){
+  if(connState==='on'||connState==='sim'){
+    if(Date.now()-discArm>3000){discArm=Date.now();$('connTxt').textContent='再點一次中斷';setTimeout(()=>{if(connState==='on'||connState==='sim')setConn(connState,devLabel)},3000);return}
+    discArm=0;disconnect();return}
+  if(connState==='busy'){disconnect();return}
+  connect();
+}
+$('conn').onclick=connClick;
+$('devBtn').onclick=()=>{if(connState==='on'||connState==='sim'||connState==='busy')disconnect();else connect()};
+let devLabel='';
+
+/* ---------- 網頁藍牙（瀏覽器版） ---------- */
+let manualOff=false, rcT=null, SVC=null, CP=null, cpWait=null;
 function cpSend(bytes){
   if(!CP)return Promise.resolve({res:-1});
   return new Promise(async r=>{
@@ -337,17 +491,17 @@ function cpSend(bytes){
     try{await CP.writeValue(new Uint8Array(bytes))}catch(e){if(cpWait===r){cpWait=null;r({res:-2})}}
   });
 }
-const bitsOf=(n,map)=>Object.keys(map).filter(b=>n&(1<<b)).map(b=>map[b]).join('、')||'無';
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function setRes(level){
-  /* 規格是 1 byte、單位 0.1；有些車用 2 bytes。先試標準寫法，不被接受再試另一種 */
+async function webSetRes(level){
   let r=level*10<=255?await cpSend([0x04,level*10]):{res:3};
-  if(r.res===3){const v=level*10;r=await cpSend([0x04,v&255,(v>>8)&255]);r.alt=1}
-  if(r.res===3){r=await cpSend([0x04,level]);r.alt=2}
+  if(r.res===3){const v=level*10;r=await cpSend([0x04,v&255,(v>>8)&255])}
+  if(r.res===3){r=await cpSend([0x04,level])}
   return r;
 }
-const setGrade=g=>{const v=Math.round(g*100)&0xFFFF;return cpSend([0x11,0,0,v&255,v>>8,40,51])};
-
+function sendRes(level){
+  level=clampLv(level);tgtLv=level;tgtAt=Date.now();renderRes();
+  if(NAT&&natConn){try{Native.setRes(level)}catch(e){}return}
+  if(CP)webSetRes(level);
+}
 async function attach(){
   const srv=await dev.gatt.connect();
   const svc=await srv.getPrimaryService(0x1826);
@@ -360,152 +514,56 @@ async function attach(){
     try{await CP.startNotifications()}catch(e){}
     await cpSend([0]);await cpSend([7]);
   }catch(e){CP=null}
-  if(P)applySeg();
-  stopSim();
-  if(!S)S=newSession();
+  if(P)applySeg();else if(riding)webSetRes(tgtLv);
   if(rcT){clearInterval(rcT);rcT=null}
-  setConn(dev.name||'單車已連線','on');$('bConn').textContent='中斷連線';
-  keepAwake();
+  devLabel=dev.name||'Fitable';setConn('on',devLabel);keepAwake();
 }
-/* 騎乘中讓螢幕保持亮著，減少 Chrome 把頁面暫停的機會 */
 let wl=null;
 async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(S&&document.visibilityState==='visible')keepAwake()});
 function onLost(){
-  setConn('已中斷，等單車醒來…');$('bConn').textContent='重新連線';
-  if(manualOff){msg('已中斷連線。數據還在，可以按「結束並儲存」。');return}
-  msg('連線中斷了，數據都保留著。回來直接踩，會自動接回去繼續累積。');
+  if(manualOff){setConn('off');return}
+  setConn('lost');toast('連線中斷了，數據都保留著。回來直接踩，會自動接回去。');
   if(!rcT)rcT=setInterval(async()=>{
     if(!dev||dev.gatt.connected||manualOff){clearInterval(rcT);rcT=null;return}
-    try{await attach();msg('接回來了，繼續累積中。')}catch(e){}
+    try{await attach();toast('接回來了，繼續累積中。')}catch(e){}
   },4000);
 }
-$('bConn').onclick=async()=>{
-  if(NAT){if(natConn||$('bConn').textContent==='取消')Native.disconnect();else{msg('連線中…踩幾下讓單車醒來。');Native.connect()}return}
-  if(dev&&dev.gatt.connected){manualOff=true;dev.gatt.disconnect();return}
-  if(!navigator.bluetooth){msg('這個瀏覽器不支援藍牙。請用 Android 手機的 Chrome 打開這個頁面。',true);return}
+async function connect(){
+  if(simT){toast('請先到設定關閉試用模擬模式。',true);return}
+  if(NAT){setConn('busy');toast('連線中…踩幾下讓單車醒來。');Native.connect();return}
+  if(!navigator.bluetooth){toast('這個瀏覽器不支援藍牙。請用 Android 手機的 Chrome 打開獨立網址 ms-angel.github.io/ride-log/',true);return}
   manualOff=false;
-  if(dev){try{setConn('連線中…');await attach();msg('接回來了，繼續累積中。');return}catch(e){}}
+  if(dev){try{setConn('busy');await attach();toast('接回來了，繼續累積中。');return}catch(e){}}
   try{
-    msg('請在跳出的清單選 Fitable-OBB001…');
+    toast('請在跳出的清單選 Fitable-OBB001…');
     dev=await navigator.bluetooth.requestDevice({filters:[{services:[0x1826]},{namePrefix:'Fitable'}],optionalServices:[0x1826]});
     dev.addEventListener('gattserverdisconnected',onLost);
-    setConn('連線中…');
-    await attach();
-    msg('連上了！開始踩就會自動計時。');
+    setConn('busy');await attach();toast('連上了！開始踩就會自動計時。');
   }catch(e){
-    setConn('尚未連線');
-    if(e.name==='NotFoundError')msg('沒有選到單車。踩幾下讓它醒來，並確認 nRF Connect 等其他 App 已中斷連線，再試一次。',true);
-    else if(e.name==='SecurityError'||/permission|allowed|policy/i.test(e.message))msg('這個預覽視窗擋住了藍牙。請改用 Chrome 直接打開獨立網址版本。',true);
-    else msg('連線失敗：'+e.message,true);
+    setConn(dev&&dev.gatt.connected?'on':'off',devLabel);
+    if(e.name==='NotFoundError')toast('沒有選到單車。踩幾下讓它醒來，並確認其他 App 沒有連著它，再試一次。',true);
+    else if(e.name==='SecurityError'||/permission|allowed|policy/i.test(e.message))toast('藍牙被擋住了。請改用 Android Chrome 打開獨立網址 ms-angel.github.io/ride-log/',true);
+    else toast('連線失敗：'+e.message,true);
   }
-};
-function stopSim(){if(simT){clearInterval(simT);simT=null;$('bSim').textContent='試用模擬'}}
-$('bSim').onclick=()=>{
-  if(simT){stopSim();setConn('尚未連線');return}
-  if(dev&&dev.gatt.connected)return;
-  S=newSession();let t=0,d=0,k=0;
-  simT=setInterval(()=>{t++;const spd=22+Math.sin(t/9)*5,cad=70+Math.sin(t/7)*12;d+=spd/3.6;k+=0.12;
-    onData({spd,cad,pow:Math.round(90+Math.sin(t/8)*30),res:8,dist:Math.round(d),kcal:Math.round(k)})},1000);
-  setConn('模擬資料（不會連單車）','sim');$('bSim').textContent='停止模擬';msg('這是假資料，讓你先看看畫面。');
-};
-
-/* ---------- save ---------- */
-let feel='';
-function feelBtns(box,get,set){box.innerHTML=FEELS.map(f=>`<button type="button" aria-pressed="false">${f}</button>`).join('');
-  box.onclick=e=>{const b=e.target.closest('button');if(!b)return;set(get()===b.textContent?'':b.textContent);
-    [...box.children].forEach(x=>x.setAttribute('aria-pressed',x.textContent===get()))}}
-feelBtns($('feel'),()=>feel,v=>feel=v);
-$('bEnd').onclick=()=>{
-  if(!S)return;
-  $('sum').innerHTML=`<span><b>${hms(curMoving())}</b>時間</span><span><b>${curDist().toFixed(2)}</b>km</span><span><b>${Math.round(curKcal())}</b>kcal</span><span><b>${S.sampT?(S.cadSum/S.sampT).toFixed(0):0}</b>平均 rpm</span>`;
-  $('save').classList.add('show');$('save').scrollIntoView({behavior:'smooth',block:'center'});
-};
-function endSession(){if(P)stopProg();S=null;feel='';$('note').value='';[...$('feel').children].forEach(x=>x.setAttribute('aria-pressed','false'));
-  $('save').classList.remove('show');$('bEnd').disabled=true;stopSim();
-  ['vTime','vSpd','vCad','vDist','vKcal'].forEach(id=>$(id).firstChild.nodeValue=id==='vTime'?'00:00':id==='vDist'?'0.00':id==='vSpd'?'0.0':'0');
-  $('extra').innerHTML='';$('state').textContent='—';
-  if((dev&&dev.gatt.connected)||natConn)S=newSession();}
-$('bSave').onclick=()=>{
-  if(!S)return;
-  if(S.gap)closeGap();
-  if(curMoving()<10){msg('騎不到 10 秒，先不存喔。',true);return}
-  const st=new Date(S.start);
-  rides.push({id:Date.now(),date:ymd(st),time:`${pad(st.getHours())}:${pad(st.getMinutes())}`,dur:Math.round(curMoving()),dist:+curDist().toFixed(2),
-    kcal:Math.round(curKcal()),avgSpd:S.sampT?+(S.spdSum/S.sampT).toFixed(1):null,avgCad:S.sampT?Math.round(S.cadSum/S.sampT):null,maxSpd:+S.maxSpd.toFixed(1),
-    avgPow:S.powT?Math.round(S.powSum/S.powT):null,feel,note:$('note').value.trim(),sim:!!simT,prog:S.prog||''});
-  persist();endSession();renderAll();msg('存好了！今天辛苦了。');
-};
-$('bDrop').onclick=()=>{endSession();msg('這次沒有存。')};
-
-/* ---------- manual ---------- */
-let mFeel='';
-feelBtns($('mFeel'),()=>mFeel,v=>mFeel=v);
-$('mDate').value=ymd(new Date());
-$('mAdd').onclick=()=>{
-  const min=parseFloat($('mMin').value);
-  if(!$('mDate').value||!(min>0)){$('xMsg').textContent='';alertBox('請填日期和分鐘數');return}
-  rides.push({id:Date.now(),date:$('mDate').value,time:'',dur:Math.round(min*60),dist:+(parseFloat($('mKm').value)||0).toFixed(2),
-    kcal:Math.round(parseFloat($('mKcal').value)||0),avgSpd:null,avgCad:null,maxSpd:null,avgPow:null,feel:mFeel,note:$('mNote').value.trim(),manual:true});
-  persist();['mMin','mKm','mKcal','mNote'].forEach(id=>$(id).value='');mFeel='';[...$('mFeel').children].forEach(x=>x.setAttribute('aria-pressed','false'));
-  renderAll();msg('補登好了。');
-};
-function alertBox(t){msg(t,true);$('msg').scrollIntoView({block:'center'})}
-
-/* ---------- stats & list ---------- */
-function renderAll(){
-  const now=new Date(),today=ymd(now);
-  const wk=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7));
-  const mo=new Date(now.getFullYear(),now.getMonth(),1);
-  const agg=from=>{const r=rides.filter(x=>parseYmd(x.date)>=from);return{n:r.length,min:r.reduce((a,x)=>a+x.dur,0)/60,km:r.reduce((a,x)=>a+(x.dist||0),0)}};
-  const w=agg(wk),m=agg(mo);
-  const days=new Set(rides.map(r=>r.date));let streak=0;const d=new Date(now);
-  if(!days.has(today))d.setDate(d.getDate()-1);
-  while(days.has(ymd(d))){streak++;d.setDate(d.getDate()-1)}
-  $('tot').innerHTML=`
-    <div class="tc"><div class="k">本週</div><div class="v num">${Math.round(w.min)}<small style="font-size:.5em"> 分</small></div><div class="s">${w.n} 次・${w.km.toFixed(1)} km</div></div>
-    <div class="tc"><div class="k">本月</div><div class="v num">${Math.round(m.min)}<small style="font-size:.5em"> 分</small></div><div class="s">${m.n} 次・${m.km.toFixed(1)} km</div></div>
-    <div class="tc"><div class="k">連續天數</div><div class="v num">${streak}<small style="font-size:.5em"> 天</small></div><div class="s">${days.has(today)?'今天已完成':'今天還沒騎'}</div></div>`;
-  const arr=[];for(let i=13;i>=0;i--){const x=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);const k=ymd(x);
-    arr.push({k,lab:i===0?'今':String(x.getDate()),min:rides.filter(r=>r.date===k).reduce((a,r)=>a+r.dur,0)/60})}
-  const mx=Math.max(30,...arr.map(a=>a.min));
-  $('bars').innerHTML=arr.map(a=>`<div class="bar${a.k===today?' today':''}"><b>${a.min?Math.round(a.min):''}</b><i style="height:${(a.min/mx*100*0.85).toFixed(1)}%"></i></div>`).join('');
-  $('bx').innerHTML=arr.map(a=>`<span>${a.lab}</span>`).join('');
-  if(!rides.length){$('list').innerHTML='<p class="empty">還沒有紀錄。連上單車踩一次，或先按「試用模擬」看看。</p>';return}
-  const by={};rides.forEach(r=>(by[r.date]=by[r.date]||[]).push(r));
-  const wd='日一二三四五六';
-  $('list').innerHTML=Object.keys(by).sort().reverse().map(k=>{const rs=by[k].sort((a,b)=>b.id-a.id);const dt=parseYmd(k);
-    const tm=rs.reduce((a,r)=>a+r.dur,0),tk=rs.reduce((a,r)=>a+(r.dist||0),0);
-    return `<div class="day"><div class="dh">${dt.getMonth()+1}/${dt.getDate()}（${wd[dt.getDay()]}）<span class="num">${Math.round(tm/60)} 分・${tk.toFixed(1)} km</span></div>${rs.map(r=>`
-      <div class="ride"><div class="m"><span>${esc(r.time||'補登')}</span><span class="num">${hms(r.dur)}</span><span class="num">${(r.dist||0).toFixed(2)} km</span><span class="num">${r.kcal||0} kcal</span>${r.avgCad?`<span class="num">${r.avgCad} rpm</span>`:''}${r.feel?`<span class="tag">${esc(r.feel)}</span>`:''}${r.prog?`<span class="tag">${esc(r.prog)}</span>`:''}${r.sim?'<span class="tag">模擬</span>':''}</div>
-      <button data-del="${r.id}">刪除</button>${r.note?`<div class="n">${esc(r.note)}</div>`:''}</div>`).join('')}</div>`}).join('');
 }
-$('list').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
-  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='確定刪除？';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='刪除'}},3000);return}
-  rides=rides.filter(r=>String(r.id)!==b.dataset.del);persist();renderAll()};
+function disconnect(){
+  if(simT){$('tSim').checked=false;stopSim();return}
+  if(NAT){Native.disconnect();natConn=false;setConn('off');return}
+  manualOff=true;if(rcT){clearInterval(rcT);rcT=null}
+  if(dev&&dev.gatt.connected)dev.gatt.disconnect();
+  setConn('off');
+}
 
-/* ---------- export ---------- */
-const xm=t=>$('xMsg').textContent=t;
-$('xCsv').onclick=()=>{
-  const nat=NAT;
-  const head=['日期','開始','秒數','分鐘','距離km','卡路里','平均速度','平均踏頻','最高速度','平均功率','感覺','備註'];
-  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  const rows=rides.slice().sort((a,b)=>a.id-b.id).map(r=>[r.date,r.time,r.dur,(r.dur/60).toFixed(1),r.dist,r.kcal,r.avgSpd,r.avgCad,r.maxSpd,r.avgPow,r.feel,r.note].map(q).join(','));
-  const csv='﻿'+[head.map(q).join(','),...rows].join('\n');
-  if(nat){xm(Native.saveFile(`騎乘紀錄-${ymd(new Date())}.csv`,csv));return}
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`騎乘紀錄-${ymd(new Date())}.csv`;document.body.appendChild(a);a.click();a.remove();xm('已開始下載。如果沒反應，改用「複製備份文字」。')}
-  catch(e){xm('這裡不能下載，請改用「複製備份文字」。')}
-};
-$('xCopy').onclick=async()=>{const t=JSON.stringify(rides);$('xTxt').value=t;
-  if(NAT){Native.copy(t);xm(`已複製 ${rides.length} 筆，可以貼到 LINE 記事本或備忘錄保存。`);return}
-  try{await navigator.clipboard.writeText(t);xm(`已複製 ${rides.length} 筆，可以貼到 LINE 記事本或備忘錄保存。`)}catch(e){xm('無法自動複製，請手動長按上面的文字框全選複製。')}};
-$('xLoad').onclick=()=>{
-  try{const arr=JSON.parse($('xTxt').value);if(!Array.isArray(arr))throw 0;
-    const ids=new Set(rides.map(r=>r.id));let n=0;arr.forEach(r=>{if(r&&r.date&&r.dur&&!ids.has(r.id)){rides.push(r);n++}});
-    persist();renderAll();xm(`還原完成，新增 ${n} 筆（重複的會略過）。`)}
-  catch(e){xm('文字格式不對，請貼上之前「複製備份文字」得到的內容。')}
-};
-renderAll();
+/* ---------- 模擬模式 ---------- */
+function startSim(){
+  if(isConn()&&!simT){toast('已連著單車，不能同時開模擬。',true);$('tSim').checked=false;return}
+  S=newSession();let t=0,d=0,k=0;
+  simT=setInterval(()=>{t++;const on=t%40<36,spd=on?22+Math.sin(t/9)*5:0,cad=on?70+Math.sin(t/7)*12:0;d+=spd/3.6;k+=on?0.12:0;
+    onData({spd,cad,pow:on?Math.round(90+Math.sin(t/8)*30):0,res:tgtLv,dist:Math.round(d),kcal:Math.round(k)})},1000);
+  devLabel='模擬';setConn('sim');toast('模擬模式：這是假資料，不會連單車。');
+}
+function stopSim(){if(!simT)return;clearInterval(simT);simT=null;if(riding)endRide();S=null;setConn('off')}
 
 /* ---------- 課表與爬坡 ---------- */
 const m2=(m,s)=>m*60+(s||0);
@@ -516,146 +574,263 @@ const BUILT=[
  {id:'b4',type:'grade',name:'小山丘',segs:[['平路',m2(2),0],['緩坡',m2(2),2],['爬坡',m2(2),4],['山頂喘口氣',m2(1),0],['下坡',m2(2),-2],['平路收操',m2(1),0]]},
  {id:'b5',type:'grade',name:'波浪路',segs:[['平路',m2(1),0],['小坡',90,2],['平路',m2(1),0],['中坡',90,3],['平路',m2(1),0],['大坡',90,4],['下坡',90,-2],['平路收操',m2(1),0]]}
 ].map(p=>({...p,segs:p.segs.map(([name,sec,val])=>({name,sec,val}))}));
-const g2r=g=>Math.max(1,Math.min(32,Math.round(2+2*g)));   /* 坡度→阻力：1%≈4、3%≈8、6%≈14 */
-const lvlOf=(p,seg)=>p.type==='res'?Math.max(1,Math.min(32,Math.round(seg.val))):g2r(seg.val);
-const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
-const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let customs=ld('ridelog.progs',[]), mode=ld('ridelog.mode','free'), sel=ld('ridelog.sel',{res:'b1',grade:'b4'});
-let P=null;   /* 正在跑的課表：{prog,t0,idx,warned} */
+const g2r=g=>clampLv(2+2*g);   /* 坡度→阻力：1%≈4、3%≈8、6%≈14 */
+const lvlOf=(p,sg)=>p.type==='res'?clampLv(sg.val):g2r(sg.val);
+const total=p=>p.segs.reduce((a,x)=>a+x.sec,0);
 const progs=()=>[...BUILT,...customs].filter(p=>p.type===mode);
 const curProg=()=>progs().find(p=>p.id===sel[mode])||progs()[0];
-const total=p=>p.segs.reduce((a,x)=>a+x.sec,0);
-const segText=(p,seg)=>p.type==='res'?`阻力 ${lvlOf(p,seg)}`:`坡度 ${seg.val}%（阻力 ${lvlOf(p,seg)}）`;
-$('vib').checked=ld('ridelog.vib',true);
-$('vib').onchange=()=>sv('ridelog.vib',$('vib').checked);
-const buzz=ms=>{try{if($('vib').checked&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}};
+let P=null;
+const pT=()=>P?(P.nat?P.nt:curMoving()-P.t0):0;
+const buzz=ms=>{try{if(pref.vib&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}};
 
-function renderMode(){
-  [...$('tabs').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.m===mode));
-  $('pfree').style.display=mode==='free'?'':'none';$('pbox').style.display=mode==='free'?'none':'';
-  if(mode==='free')return;
-  const cp=curProg();
-  $('plist').innerHTML=progs().map(p=>`<button data-id="${esc(p.id)}" aria-pressed="${p.id===cp.id}">${esc(p.name)}<small>${Math.round(total(p)/60)} 分鐘・${p.segs.length} 段${p.id[0]==='c'?'・自訂':''}</small></button>`).join('');
-  $('pStart').textContent=mode==='res'?'開始課表':'開始爬坡';
-  $('edValH').textContent=mode==='res'?'阻力':'坡度%';
-  if(!P){$('pSeg').textContent=cp.name;$('pLvl').textContent=`第一段：${cp.segs[0].name}・${segText(cp,cp.segs[0])}`;$('pRem').textContent=hms(total(cp));$('pNext').textContent='';$('pNext').className='pnext'}
-  loadEditor(cp);drawProg();
+/* 分段長條（迷你縮圖、進度條、編輯預覽共用；高度以最大阻力為分母，不會衝出邊界） */
+function barsSvg(p,W,H,opt={}){
+  const T=total(p)||1,ls=p.segs.map(s=>lvlOf(p,s)),maxL=opt.fit?Math.max(...ls,1):Math.max(16,...ls),gap=opt.gap??1;
+  let a=0,out='';
+  p.segs.forEach((sg,i)=>{
+    const x=a/T*W,w=Math.max(1,sg.sec/T*W-gap),h=Math.max(H*.14,lvlOf(p,sg)/maxL*H);
+    let fill='var(--line)';
+    if(opt.idx!=null){if(i<opt.idx)fill='color-mix(in srgb,var(--good) 45%,transparent)';else if(i===opt.idx)fill='var(--acc)'}
+    else if(opt.mono)fill='var(--mute)';
+    out+=`<rect x="${x.toFixed(1)}" y="${(H-h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(3,w/2).toFixed(1)}" fill="${fill}"/>`;
+    a+=sg.sec});
+  if(opt.t!=null){const x=Math.min(opt.t,T)/T*W;out+=`<line x1="${x}" x2="${x}" y1="0" y2="${H}" stroke="var(--ink)" stroke-width="2"/>`}
+  return out;
 }
-$('tabs').onclick=e=>{const b=e.target.closest('[data-m]');if(!b||P)return;mode=b.dataset.m;sv('ridelog.mode',mode);renderMode()};
-$('plist').onclick=e=>{const b=e.target.closest('[data-id]');if(!b||P)return;sel[mode]=b.dataset.id;sv('ridelog.sel',sel);renderMode()};
-
-function drawProg(t){
-  const svg=$('psvg');if(mode==='free')return;
-  const p=P?P.prog:curProg(),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
-  const T=total(p),x=v=>v/T*W;let out='',acc=0;
-  const done=t!=null?Math.min(t,T):0, idx=P?P.idx:-1;
-  if(p.type==='res'){
-    p.segs.forEach((sg,i)=>{const h=Math.max(6,lvlOf(p,sg)/16*(H-22)),w=Math.max(1,x(sg.sec)-2);
-      out+=`<rect x="${x(acc)+1}" y="${H-h}" width="${w}" height="${h}" rx="4" fill="${i===idx?'var(--acc)':'var(--line)'}"/>`;
-      if(w>22)out+=`<text x="${x(acc)+1+w/2}" y="${H-h-5}" text-anchor="middle" font-size="12" fill="var(--mute)">${lvlOf(p,sg)}</text>`;
-      acc+=sg.sec});
-  }else{
-    let e=0;const pts=[[0,0]];p.segs.forEach(sg=>{e+=sg.val*sg.sec;acc+=sg.sec;pts.push([acc,e])});
-    const mn=Math.min(...pts.map(q=>q[1])),mx=Math.max(...pts.map(q=>q[1])),rg=Math.max(1,mx-mn);
-    const y=v=>H-6-(v-mn)/rg*(H-26);
-    const line=pts.map(q=>`${x(q[0]).toFixed(1)},${y(q[1]).toFixed(1)}`).join(' ');
-    out+=`<polygon points="0,${H} ${line} ${W},${H}" fill="var(--soft)"/><polyline points="${line}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-linejoin="round"/>`;
-    acc=0;p.segs.forEach(sg=>{const w=x(sg.sec);if(w>34)out+=`<text x="${x(acc)+w/2}" y="14" text-anchor="middle" font-size="12" fill="var(--mute)">${sg.val}%</text>`;acc+=sg.sec});
-    if(P){let a=0,ey=0;for(const sg of p.segs){if(done<=a+sg.sec){ey+=sg.val*(done-a);break}ey+=sg.val*sg.sec;a+=sg.sec}
-      out+=`<circle cx="${x(done)}" cy="${y(ey)}" r="7" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/>`}
-  }
-  if(P)out+=`<rect x="0" y="0" width="${x(done)}" height="${H}" fill="var(--acc)" opacity=".08"/><line x1="${x(done)}" x2="${x(done)}" y1="0" y2="${H}" stroke="var(--acc)" stroke-width="2"/>`;
-  svg.innerHTML=out;
-}
-const pT=()=>P?(P.nat?P.nt:curMoving()-P.t0):null;
-const pro=new ResizeObserver(()=>drawProg(pT()));pro.observe($('psvg'));
-
-async function applySeg(){
-  if(!P||P.nat)return;const sg=P.prog.segs[P.idx];
-  const r=await setRes(lvlOf(P.prog,sg));
-  if(r.res!==1&&r.res!==-1&&dev&&dev.gatt.connected)msg('單車沒有接受阻力調整，請手動調到 '+lvlOf(P.prog,sg)+' 段。',true);
-}
-$('pStart').onclick=()=>{
-  if(!S&&!simT&&!(dev&&dev.gatt.connected)&&!natConn){msg('請先連線單車（或按試用模擬）再開始。',true);return}
-  if(!S)S=newSession();
-  const p=curProg();P={prog:p,t0:curMoving(),idx:0,warned:-1,nat:NAT&&natConn,nt:0};S.prog=p.name;
-  if(P.nat)Native.startProgram(JSON.stringify({name:p.name,vib:$('vib').checked,segs:p.segs.map(sg=>({name:sg.name,sec:sg.sec,lvl:lvlOf(p,sg)}))}));
-  $('pStart').disabled=true;$('pStop').disabled=false;
-  msg(`開始「${p.name}」。有踩才會往前走，停下來課表也會等你。`);
-  applySeg();progTick();
-};
-function stopProg(text,fromNative){
-  if(!P)return;const wasNat=P.nat;P=null;$('pStart').disabled=false;$('pStop').disabled=true;
-  if(wasNat){if(!fromNative)Native.stopProgram()}else setRes(2);if(text)msg(text);renderMode();
-}
-$('pStop').onclick=()=>stopProg('課表已停止，阻力調回 2。');
 function progTick(){
   if(!P||!S)return;
   const p=P.prog,t=pT(),T=total(p);
   if(t>=T){if(!P.nat)buzz([300,150,300]);stopProg(`「${p.name}」完成了！可以按「結束並儲存」。`,P.nat);return}
   let a=0,i=0;while(i<p.segs.length-1&&t>=a+p.segs[i].sec){a+=p.segs[i].sec;i++}
-  if(i!==P.idx){P.idx=i;if(!P.nat){buzz(600);applySeg()}}
+  if(i!==P.idx){P.idx=i;tgtLv=lvlOf(p,p.segs[i]);tgtAt=Date.now();if(!P.nat){buzz(600);applySeg()}}
   const sg=p.segs[i],rem=a+sg.sec-t,nx=p.segs[i+1];
-  $('pSeg').textContent=`${i+1}/${p.segs.length}　${sg.name}`;
-  $('pLvl').textContent=segText(p,sg)+`・全部還剩 ${hms(T-t)}`;
+  $('pSeg').textContent=`第 ${i+1}/${p.segs.length} 段・${sg.name}`;
   $('pRem').textContent=hms(Math.ceil(rem));
-  const warn=nx&&rem<=5.5;
-  $('pNext').textContent=nx?(warn?`${Math.ceil(rem)} 秒後 → ${nx.name}・${segText(p,nx)}`:`下一段：${nx.name}・${segText(p,nx)}`):'最後一段了，撐住！';
-  $('pNext').className='pnext'+(warn?' warn':'');
-  if(warn&&P.warned!==i){P.warned=i;if(!P.nat)buzz(300)}
-  drawProg(t);
+  const warn=!!nx&&rem<=5.5;
+  $('pBox').classList.toggle('warn',warn);$('pWarn').hidden=!warn;
+  if(warn){const cl=lvlOf(p,sg),nl=lvlOf(p,nx);$('pWarn').textContent=`⚡ ${Math.ceil(rem)} 秒後 → ${nx.name} ${nl>cl?'↑':nl<cl?'↓':'→'} Lv.${nl}`;
+    if(P.warned!==i){P.warned=i;if(!P.nat)buzz(300)}}
+  drawPBar();renderRes();
+}
+function drawPBar(){if(!P)return;const s=$('pBar'),W=s.clientWidth,H=s.clientHeight;if(W)s.innerHTML=barsSvg(P.prog,W,H,{idx:P.idx,t:pT(),gap:2})}
+new ResizeObserver(drawPBar).observe($('pBar'));
+function applySeg(){if(!P||P.nat)return;const sg=P.prog.segs[P.idx];if(sg)sendRes(lvlOf(P.prog,sg))}
+function stopProg(text,fromNative){
+  if(!P)return;const wasNat=P.nat;P=null;
+  if(wasNat){if(!fromNative)Native.stopProgram()}else if(CP)webSetRes(2);
+  tgtLv=2;tgtAt=Date.now();
+  $('pBox').hidden=true;$('stopProg').hidden=true;$('mName').textContent='自由騎';
+  if(text)toast(text);renderRes();
+}
+$('stopProg').onclick=()=>stopProg('課表已停止，阻力調回 2，可以繼續自由騎。');
+
+/* ---------- 開始／結束 ---------- */
+function startRide(withProg){
+  riding=true;
+  if(withProg){
+    S=newSession();
+    const p=curProg();P={prog:p,t0:0,idx:-1,warned:-1,nat:NAT&&natConn,nt:0};S.prog=p.name;
+    if(P.nat)Native.startProgram(JSON.stringify({name:p.name,vib:pref.vib,segs:p.segs.map(sg=>({name:sg.name,sec:sg.sec,lvl:lvlOf(p,sg)}))}));
+    $('mName').textContent=p.name;$('stopProg').hidden=false;$('pBox').hidden=false;progTick();
+    toast(`開始「${p.name}」。有踩才會往前走，停下來課表也會等你。`);
+  }else{
+    if(!S)S=newSession();
+    $('mName').textContent='自由騎';$('stopProg').hidden=true;$('pBox').hidden=true;
+    sendRes(pref.startLv);
+  }
+  showView();render();keepAwake();
+}
+$('go').onclick=()=>{
+  if(!isConn()){connect();return}
+  if(mode==='free'){S=newSession();startRide(false)}else startRide(true);
+};
+function endRide(){
+  if(P)stopProg();
+  riding=false;S=null;feel='';$('note').value='';
+  if(isConn())S=newSession();
+  closeSheet('saveSheet');showView();renderReady();
 }
 
-/* 編輯器 */
+/* ---------- 阻力控制 ---------- */
+function renderRes(){
+  const show=(S&&S.res!=null&&Date.now()-tgtAt>3000)?S.res:tgtLv;
+  $('rLv').textContent='LV.'+pad(Math.max(0,show));
+}
+$('rMinus').onclick=()=>sendRes((S&&S.res!=null&&Date.now()-tgtAt>3000?S.res:tgtLv)-1);
+$('rPlus').onclick=()=>sendRes((S&&S.res!=null&&Date.now()-tgtAt>3000?S.res:tgtLv)+1);
+function setStartLv(v){pref.startLv=clampLv(v);sv('ridelog.startLv',pref.startLv);$('slV').textContent=pref.startLv;if(!riding){tgtLv=pref.startLv}}
+$('slMinus').onclick=()=>setStartLv(pref.startLv-1);
+$('slPlus').onclick=()=>setStartLv(pref.startLv+1);
+
+/* ---------- 畫面 ---------- */
+function showView(){$('ready').hidden=riding;$('riding').hidden=!riding;$('topRow').hidden=riding;if(riding)requestAnimationFrame(drawPBar)}
+function render(){
+  if(!riding||!S)return;
+  $('vKm').textContent=curDist().toFixed(2);
+  $('vTime').textContent=hms(curMoving());
+  const on=pedaling();
+  const lost=connState==='lost'||connState==='busy';
+  $('rDot').className='dot '+(on&&!lost?'on':'pause');$('rTxt').textContent=lost?'連線中斷，等單車醒來…':on?'騎乘中':'暫停中';
+  $('vSec').hidden=pref.min;
+  if(!pref.min){const x=[`速度 <b>${S.spd.toFixed(1)}</b> km/h`,`踏頻 <b>${Math.round(S.cad)}</b> rpm`,`卡路里 <b>${Math.round(curKcal())}</b>`];
+    if(S.pow!=null)x.push(`功率 <b>${S.pow}</b> W`);if(S.hr)x.push(`心率 <b>${S.hr}</b> bpm`);$('vSec').innerHTML=x.join('')}
+  renderRes();
+}
+setInterval(()=>{
+  if(S){if(S.gap&&Date.now()-S.gap.at>2500)closeGap();if(Date.now()-S.last>=3500){S.spd=0;S.cad=0}}
+  render();progTick();
+},1000);
+
+function renderGo(){
+  const b=$('go');
+  if(!isConn()){b.textContent=connState==='busy'?'連線中…':'先連線單車再開始';return}
+  b.textContent=mode==='free'?'開始自由騎':mode==='res'?'開始課表':'開始爬坡';
+}
+function renderReady(){
+  [...$('modes').children].forEach(x=>x.setAttribute('aria-selected',x.dataset.m===mode));
+  $('freeCard').hidden=mode!=='free';$('progPick').hidden=mode==='free';
+  $('slV').textContent=pref.startLv;
+  if(mode!=='free'){const cp=curProg();
+    $('plist').innerHTML=progs().map(p=>{const ls=p.segs.map(s=>lvlOf(p,s)),mn=Math.min(...ls),mx=Math.max(...ls);
+      return `<button class="pc" data-id="${esc(p.id)}" aria-pressed="${p.id===cp.id}"><span><span class="t">${esc(p.name)}</span><small>${Math.round(total(p)/60)} 分鐘・${p.type==='res'?'阻力':'坡度換算阻力'} ${mn===mx?mn:mn+'–'+mx}${p.id[0]==='c'?'・自訂':''}</small></span><svg viewBox="0 0 56 20">${barsSvg(p,56,20,{mono:1,fit:1})}</svg></button>`}).join('')}
+  const wk=agg(weekStart()).km;$('wkKm').textContent=wk.toFixed(1);
+  $('streakB').innerHTML=`連續 <b>${streak()}</b> 天`;
+  renderGo();
+}
+$('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;sv('ridelog.mode',mode);renderReady()};
+$('plist').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;sel[mode]=b.dataset.id;sv('ridelog.sel',sel);renderReady()};
+
+/* ---------- 分頁 ---------- */
+let side='rec';
+function setTab(t){document.body.dataset.tab=t;if(t!=='ride'){side=t;document.body.dataset.side=t}
+  [...$('nav').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  document.querySelectorAll('.dtabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.side===side));
+  if(t==='rec')renderRec()}
+$('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)};
+document.querySelector('.dtabs').onclick=e=>{const b=e.target.closest('[data-side]');if(!b)return;side=b.dataset.side;document.body.dataset.side=side;
+  document.querySelectorAll('.dtabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.side===side));if(side==='rec')renderRec()};
+
+/* ---------- 底部彈窗 ---------- */
+function openSheet(id){$(id).hidden=false}
+function closeSheet(id){$(id).hidden=true}
+document.querySelectorAll('.shade').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&s.id!=='saveSheet')s.hidden=true}));
+
+/* ---------- 存檔卡 ---------- */
+let feel='';
+function feelBtns(box,get,set){box.innerHTML=FEELS.map(f=>`<button type="button" aria-pressed="false">${f}</button>`).join('');
+  box.onclick=e=>{const b=e.target.closest('button');if(!b)return;set(get()===b.textContent?'':b.textContent);
+    [...box.children].forEach(x=>x.setAttribute('aria-pressed',x.textContent===get()))}}
+feelBtns($('feel'),()=>feel,v=>feel=v);
+$('bEnd').onclick=()=>{
+  if(!S)return;if(S.gap)closeGap();
+  const ar=S.resT?S.resSum/S.resT:null;
+  $('saveSum').innerHTML=`<div><span class="lab">距離</span><b>${curDist().toFixed(2)}</b><span class="lab">km</span></div><div><span class="lab">時間</span><b>${hms(curMoving())}</b><span class="lab">mm:ss</span></div>`+
+    (ar!=null?`<div><span class="lab">平均阻力</span><b>Lv.${ar.toFixed(1)}</b><span class="lab">&nbsp;</span></div>`:`<div><span class="lab">平均踏頻</span><b>${S.sampT?Math.round(S.cadSum/S.sampT):0}</b><span class="lab">rpm</span></div>`);
+  [...$('feel').children].forEach(x=>x.setAttribute('aria-pressed',x.textContent===feel));
+  openSheet('saveSheet');
+};
+$('bSave').onclick=()=>{
+  if(!S)return;
+  if(curMoving()<10){toast('騎不到 10 秒，先不存喔。',true);return}
+  const st=new Date(S.start);
+  rides.push({id:Date.now(),date:ymd(st),time:`${pad(st.getHours())}:${pad(st.getMinutes())}`,dur:Math.round(curMoving()),dist:+curDist().toFixed(2),
+    kcal:Math.round(curKcal()),avgSpd:S.sampT?+(S.spdSum/S.sampT).toFixed(1):null,avgCad:S.sampT?Math.round(S.cadSum/S.sampT):null,maxSpd:+S.maxSpd.toFixed(1),
+    avgPow:S.powT?Math.round(S.powSum/S.powT):null,avgRes:S.resT?+(S.resSum/S.resT).toFixed(1):null,
+    feel,note:$('note').value.trim(),sim:!!simT,prog:S.prog||(P?P.prog.name:'')});
+  persist();endRide();renderRec();toast('存好了！今天辛苦了。');
+};
+$('bDrop').onclick=()=>{endRide();toast('這次沒有存。')};
+
+/* ---------- 統計 ---------- */
+const weekStart=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7))};
+const monthStart=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),1)};
+function agg(from){const r=rides.filter(x=>parseYmd(x.date)>=from);return{n:r.length,min:r.reduce((a,x)=>a+(x.dur||0),0)/60,km:r.reduce((a,x)=>a+(+x.dist||0),0)}}
+function streak(){const days=new Set(rides.map(r=>r.date)),d=new Date();let s=0;if(!days.has(ymd(d)))d.setDate(d.getDate()-1);while(days.has(ymd(d))){s++;d.setDate(d.getDate()-1)}return s}
+let chK=ld('ridelog.chart','km'), chSel=ymd(new Date());
+function renderRec(){
+  const w=agg(weekStart()),m=agg(monthStart()),today=ymd(new Date());
+  $('sWk').innerHTML=`${w.km.toFixed(1)}<small>km</small>`;
+  $('sStreak').innerHTML=`${streak()}<small style="font-size:18px;color:var(--mute);margin-left:4px">天</small>`;
+  $('sToday').textContent=rides.some(r=>r.date===today)?'今天已完成':'今天還沒騎';
+  $('sum2').innerHTML=`<div>本月<b>${m.km.toFixed(1)} km</b></div><div>本週<b>${Math.round(w.min)} 分・${w.n} 次</b></div><div>本月<b>${Math.round(m.min)} 分・${m.n} 次</b></div>`;
+  const now=new Date(),arr=[];
+  for(let i=13;i>=0;i--){const x=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),k=ymd(x),rs=rides.filter(r=>r.date===k);
+    arr.push({k,d:x,lab:i===0?'今':String(x.getDate()),km:rs.reduce((a,r)=>a+(+r.dist||0),0),min:rs.reduce((a,r)=>a+(r.dur||0),0)/60})}
+  if(!arr.some(a=>a.k===chSel))chSel=today;
+  const mx=Math.max(chK==='km'?1:10,...arr.map(a=>a[chK]));
+  $('bars').innerHTML=arr.map(a=>`<button class="bar${a.min>0?' has':''}" data-k="${a.k}" aria-pressed="${a.k===chSel}" aria-label="${a.d.getMonth()+1}/${a.d.getDate()}"><i style="height:${(a[chK]/mx*92).toFixed(1)}%"></i></button>`).join('');
+  $('bx').innerHTML=arr.map(a=>`<span>${a.lab}</span>`).join('');
+  const s=arr.find(a=>a.k===chSel);$('chSel').textContent=`${s.d.getMonth()+1}/${s.d.getDate()}：${s.km.toFixed(1)} km・${Math.round(s.min)} 分`;
+  [...$('chTog').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===chK));
+  if(!rides.length){$('list').innerHTML='<p class="empty">還沒有紀錄。連上單車踩一次，或到設定打開試用模擬模式看看。</p>';return}
+  const by={};rides.forEach(r=>(by[r.date]=by[r.date]||[]).push(r));
+  const wd='日一二三四五六';
+  $('list').innerHTML=Object.keys(by).sort().reverse().map(k=>{const rs=by[k].sort((a,b)=>b.id-a.id),dt=parseYmd(k);
+    const tk=rs.reduce((a,r)=>a+(+r.dist||0),0),tm=rs.reduce((a,r)=>a+(r.dur||0),0);
+    return `<div class="day"><div class="dh">${dt.getMonth()+1}/${dt.getDate()}（${wd[dt.getDay()]}）<span class="num">${tk.toFixed(1)} km・${Math.round(tm/60)} 分</span></div>${rs.map(r=>{
+      const sub=[r.time||'補登',r.prog,r.avgRes!=null?`均阻 Lv.${r.avgRes}`:(r.avgCad?`${r.avgCad} rpm`:''),r.sim?'模擬':'',r.note].filter(Boolean).map(esc).join('・');
+      return `<div class="ride"><div class="r1"><span class="km num">${(+r.dist||0).toFixed(2)}<small>km</small></span><span class="t num">${hms(r.dur||0)}</span>${r.feel?`<span class="tag">${esc(r.feel)}</span>`:''}</div>
+      <div class="r2"><span>${sub}</span><button data-del="${esc(r.id)}">刪除</button></div></div>`}).join('')}</div>`}).join('');
+}
+$('bars').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;chSel=b.dataset.k;renderRec()};
+$('chTog').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;chK=b.dataset.k;sv('ridelog.chart',chK);renderRec()};
+$('list').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='確定刪除？';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='刪除'}},3000);return}
+  rides=rides.filter(r=>String(r.id)!==b.dataset.del);persist();renderRec();renderReady();toast('已刪除。')};
+
+/* ---------- 補登 ---------- */
+let mFeel='';
+feelBtns($('mFeel'),()=>mFeel,v=>mFeel=v);
+$('openMan').onclick=()=>{$('mDate').value=ymd(new Date());openSheet('manSheet')};
+$('mCancel').onclick=()=>closeSheet('manSheet');
+$('mAdd').onclick=()=>{
+  const min=parseFloat($('mMin').value);
+  if(!$('mDate').value||!(min>0)){toast('請填日期和分鐘數',true);return}
+  rides.push({id:Date.now(),date:$('mDate').value,time:'',dur:Math.round(min*60),dist:+(parseFloat($('mKm').value)||0).toFixed(2),
+    kcal:Math.round(parseFloat($('mKcal').value)||0),avgSpd:null,avgCad:null,maxSpd:null,avgPow:null,avgRes:null,feel:mFeel,note:$('mNote').value.trim(),manual:true});
+  persist();['mMin','mKm','mKcal','mNote'].forEach(id=>$(id).value='');mFeel='';[...$('mFeel').children].forEach(x=>x.setAttribute('aria-pressed','false'));
+  closeSheet('manSheet');renderRec();renderReady();toast('補登好了。');
+};
+
+/* ---------- 課表編輯彈窗 ---------- */
 let ED=null;
-function loadEditor(p){ED={id:p.id,type:p.type,segs:p.segs.map(x=>({...x}))};$('edName').value=p.id[0]==='c'?p.name:p.name+'（我的版本）';
-  $('edUpd').style.display=$('edDel').style.display=p.id[0]==='c'?'':'none';renderRows()}
+$('openEd').onclick=()=>{const p=curProg();ED={id:p.id,type:p.type,segs:p.segs.map(x=>({...x}))};
+  $('edTitle').textContent=mode==='res'?'編輯課表':'編輯爬坡路線';
+  $('edName').value=p.id[0]==='c'?p.name:p.name+'（我的版本）';
+  $('edUpd').hidden=$('edDel').hidden=p.id[0]!=='c';renderRows();openSheet('edSheet')};
+$('edClose').onclick=()=>closeSheet('edSheet');
+function drawPrev(){const s=$('edPrev'),W=s.clientWidth||300,H=s.clientHeight||70;s.innerHTML=barsSvg({type:ED.type,segs:ED.segs.filter(x=>x.sec>0)},W,H,{gap:2})}
 function renderRows(){
-  $('edRows').innerHTML=ED.segs.map((x,i)=>`<div class="ed" data-i="${i}"><input data-k="name" value="${esc(x.name)}" aria-label="段落名稱"><input data-k="m" type="number" inputmode="numeric" min="0" value="${Math.floor(x.sec/60)}" aria-label="分"><input data-k="s" type="number" inputmode="numeric" min="0" max="59" value="${x.sec%60}" aria-label="秒"><input data-k="val" type="number" inputmode="decimal" value="${x.val}" aria-label="數值"><button data-x="${i}" aria-label="刪除這段">✕</button></div>`).join('');
+  const vl=ED.type==='res'?'阻力 1–32':'坡度 %';
+  $('edRows').innerHTML=ED.segs.map((x,i)=>`<div class="edc" data-i="${i}"><div class="a"><input data-k="name" value="${esc(x.name)}" aria-label="段落名稱"><button data-x="${i}" aria-label="刪除這段">✕</button></div>
+    <div class="b"><div><label>分</label><input data-k="m" type="number" inputmode="numeric" min="0" value="${Math.floor(x.sec/60)}"></div><div><label>秒</label><input data-k="s" type="number" inputmode="numeric" min="0" max="59" value="${x.sec%60}"></div><div><label>${vl}</label><input data-k="val" type="number" inputmode="decimal" value="${x.val}"></div></div></div>`).join('');
+  requestAnimationFrame(drawPrev);
 }
-$('edRows').oninput=e=>{const r=e.target.closest('.ed');if(!r)return;const x=ED.segs[+r.dataset.i],k=e.target.dataset.k,v=e.target.value;
+$('edRows').oninput=e=>{const r=e.target.closest('.edc');if(!r)return;const x=ED.segs[+r.dataset.i],k=e.target.dataset.k,v=e.target.value;
   if(k==='name')x.name=v;else if(k==='val')x.val=parseFloat(v)||0;
-  else{const q=r.querySelectorAll('input');x.sec=Math.max(0,(parseInt(q[1].value)||0)*60+Math.min(59,parseInt(q[2].value)||0))}};
-$('edRows').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;if(ED.segs.length<2)return;ED.segs.splice(+b.dataset.x,1);renderRows()};
-$('edAdd').onclick=()=>{ED.segs.push({name:'新段落',sec:60,val:mode==='res'?4:0});renderRows()};
-const cleanSegs=()=>ED.segs.filter(x=>x.sec>0).map(x=>({name:x.name.trim()||'段落',sec:x.sec,val:mode==='res'?Math.max(1,Math.min(32,Math.round(x.val))):Math.max(-10,Math.min(15,x.val))}));
-$('edSave').onclick=()=>{const segs=cleanSegs();if(!segs.length){msg('至少要有一段時間大於 0。',true);return}
-  const p={id:'c'+Date.now(),type:mode,name:$('edName').value.trim()||'我的課表',segs};customs.push(p);sv('ridelog.progs',customs);sel[mode]=p.id;sv('ridelog.sel',sel);renderMode();msg(`已存成「${p.name}」。`)};
+  else{const q=r.querySelectorAll('.b input');x.sec=Math.max(0,(parseInt(q[0].value)||0)*60+Math.min(59,parseInt(q[1].value)||0))}
+  drawPrev()};
+$('edRows').onclick=e=>{const b=e.target.closest('[data-x]');if(!b||ED.segs.length<2)return;ED.segs.splice(+b.dataset.x,1);renderRows()};
+$('edAdd').onclick=()=>{ED.segs.push({name:'新段落',sec:60,val:ED.type==='res'?4:0});renderRows()};
+const cleanSegs=()=>ED.segs.filter(x=>x.sec>0).map(x=>({name:x.name.trim()||'段落',sec:x.sec,val:ED.type==='res'?clampLv(x.val):Math.max(-10,Math.min(15,x.val))}));
+$('edSave').onclick=()=>{const segs=cleanSegs();if(!segs.length){toast('至少要有一段時間大於 0。',true);return}
+  const p={id:'c'+Date.now(),type:ED.type,name:$('edName').value.trim()||'我的課表',segs};customs.push(p);sv('ridelog.progs',customs);sel[mode]=p.id;sv('ridelog.sel',sel);
+  closeSheet('edSheet');renderReady();toast(`已存成「${p.name}」。`)};
 $('edUpd').onclick=()=>{const p=customs.find(c=>c.id===ED.id);if(!p)return;const segs=cleanSegs();if(!segs.length)return;
-  p.name=$('edName').value.trim()||p.name;p.segs=segs;sv('ridelog.progs',customs);renderMode();msg('修改已儲存。')};
+  p.name=$('edName').value.trim()||p.name;p.segs=segs;sv('ridelog.progs',customs);closeSheet('edSheet');renderReady();toast('修改已儲存。')};
 $('edDel').onclick=()=>{const b=$('edDel');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='確定刪除？';setTimeout(()=>{b.classList.remove('sure');b.textContent='刪除這個'},3000);return}
-  customs=customs.filter(c=>c.id!==ED.id);sv('ridelog.progs',customs);b.classList.remove('sure');b.textContent='刪除這個';renderMode();msg('已刪除。')};
-renderMode();
+  customs=customs.filter(c=>c.id!==ED.id);sv('ridelog.progs',customs);b.classList.remove('sure');b.textContent='刪除這個';closeSheet('edSheet');renderReady();toast('已刪除。')};
 
-/* ---------- Android App 模式：藍牙和課表由 App 的背景服務處理 ---------- */
-if(NAT){
-  $('bgRow').style.display=$('bgNote').style.display='none';
-  $('sub0').textContent='App 版：切到別的 App，課表也會照常換阻力。';
-  window.onNative=m=>{
-    if(m.t==='data'){onData(m.d);return}
-    if(m.t==='status'){
-      natConn=m.s==='connected';
-      if(natConn){setConn(m.name||'單車已連線','on');$('bConn').textContent='中斷連線';if(!S)S=newSession()}
-      else if(m.s==='lost'){setConn('已中斷，等單車醒來…');$('bConn').textContent='重新連線'}
-      else if(m.s==='scanning'||m.s==='connecting'){setConn(m.msg||'連線中…');$('bConn').textContent='取消'}
-      else{setConn('尚未連線');$('bConn').textContent='連線單車'}
-      if(m.msg)msg(m.s==='connected'?'連上了！開始踩就會自動計時。':m.msg,m.s==='error');
-      return}
-    if(m.t==='prog'&&P&&P.nat){P.nt=m.t2;if(m.done)stopProg(`「${P.prog.name}」完成了！可以按「結束並儲存」。`,true);else progTick()}
-  };
-  try{const st=JSON.parse(Native.state()||'{}');
-    if(st.connected){natConn=true;setConn(st.name||'單車已連線','on');$('bConn').textContent='中斷連線';S=newSession();$('bEnd').disabled=false}
-    if(st.progRun&&st.prog){
-      P={prog:{name:st.prog.name,type:'res',segs:st.prog.segs.map(x=>({name:x.name,sec:x.sec,val:x.lvl}))},nat:true,nt:st.progT||0,idx:-1,warned:-1};
-      if(S)S.prog=st.prog.name;$('pStart').disabled=true;$('pStop').disabled=false;progTick()}
-  }catch(e){}
-}
+/* ---------- 設定 ---------- */
+const STYLES=[['hardware','工業硬件（預設）',['#ECECE6','#1A1A18','#FF4F00']],['oled','OLED 純黑',['#000','#fff','#C8FF00']],['glass','極光玻璃',['#1E3A5F','#F8FAFC','#38BDF8']],['swiss','瑞士海報',['#fff','#111','#1D4ED8']]];
+function renderStyles(){const cur=document.documentElement.dataset.style;
+  $('styles').innerHTML=STYLES.map(([k,n,c])=>`<button class="sw" data-s="${k}" aria-pressed="${k===cur}"><i>${c.map(x=>`<span style="background:${x}"></span>`).join('')}</i>${n}</button>`).join('')}
+$('styles').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;document.documentElement.dataset.style=b.dataset.s;sv('ridelog.style',b.dataset.s);renderStyles();requestAnimationFrame(drawPBar)};
+$('tVib').checked=pref.vib;$('tVib').onchange=()=>{pref.vib=$('tVib').checked;sv('ridelog.vib',pref.vib)};
+$('tMin').checked=pref.min;$('tMin').onchange=()=>{pref.min=$('tMin').checked;sv('ridelog.minimal',pref.min);render()};
+$('tSim').onchange=()=>{if($('tSim').checked)startSim();else stopSim()};
 
-/* B：單車每送一次資料就檢查要不要換段（背景時計時器會被放慢，藍牙事件可能還在） */
-let lastPT=0;
-const _onData=onData;
-onData=function(o){_onData(o);const n=Date.now();if(P&&n-lastPT>400){lastPT=n;progTick()}};
-/* C：背景模式，播放無聲音訊讓 Chrome 不暫停頁面 */
+/* 網頁背景無聲音訊保活（App 版隱藏） */
 let bgAudio=null;
 function silentWav(sec){const rate=8000,n=rate*sec,b=new ArrayBuffer(44+n),v=new DataView(b);
   const w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
@@ -663,15 +838,64 @@ function silentWav(sec){const rate=8000,n=rate*sec,b=new ArrayBuffer(44+n),v=new
   v.setUint32(24,rate,true);v.setUint32(28,rate,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);
   for(let i=0;i<n;i++)v.setUint8(44+i,128);
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
-$('bg').onchange=async()=>{
-  if($('bg').checked){
-    try{if(!bgAudio){bgAudio=new Audio(silentWav(10));bgAudio.loop=true}
-      await bgAudio.play();
-      try{navigator.mediaSession.metadata=new MediaMetadata({title:'騎乘紀錄・背景模式',artist:'讓課表在背景也能換阻力'})}catch(e){}
-      msg('背景模式已開啟，可以切到別的 App 了。')}
-    catch(e){$('bg').checked=false;msg('背景模式開不起來：'+e.message,true)}
-  }else{if(bgAudio)bgAudio.pause();msg('背景模式已關閉。')}
+$('tBg').onchange=async()=>{
+  if($('tBg').checked){try{if(!bgAudio){bgAudio=new Audio(silentWav(10));bgAudio.loop=true}await bgAudio.play();
+      try{navigator.mediaSession.metadata=new MediaMetadata({title:'騎乘紀錄・背景模式'})}catch(e){}toast('背景模式已開啟。')}
+    catch(e){$('tBg').checked=false;toast('背景模式開不起來：'+e.message,true)}}
+  else{if(bgAudio)bgAudio.pause();toast('背景模式已關閉。')}
 };
+
+/* 備份與匯出 */
+$('xCsv').onclick=()=>{
+  const head=['日期','開始','秒數','分鐘','距離km','卡路里','平均速度','平均踏頻','最高速度','平均功率','平均阻力','感覺','課表','備註'];
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=rides.slice().sort((a,b)=>a.id-b.id).map(r=>[r.date,r.time,r.dur,((r.dur||0)/60).toFixed(1),r.dist,r.kcal,r.avgSpd,r.avgCad,r.maxSpd,r.avgPow,r.avgRes,r.feel,r.prog,r.note].map(q).join(','));
+  const csv='﻿'+[head.map(q).join(','),...rows].join('\n'),name=`騎乘紀錄-${ymd(new Date())}.csv`;
+  if(NAT){toast(Native.saveFile(name,csv));return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('已開始下載 CSV。')}
+  catch(e){toast('這裡不能下載，請改用「複製備份文字」。',true)}
+};
+$('xCopy').onclick=async()=>{const t=JSON.stringify(rides);
+  if(NAT){Native.copy(t);toast(`已複製 ${rides.length} 筆，可以貼到 LINE 記事本保存。`);return}
+  try{await navigator.clipboard.writeText(t);toast(`已複製 ${rides.length} 筆，可以貼到 LINE 記事本保存。`)}
+  catch(e){$('xBox').hidden=false;$('xTxt').value=t;toast('無法自動複製，請長按文字框全選複製。',true)}};
+$('xOpen').onclick=()=>{$('xBox').hidden=!$('xBox').hidden};
+$('xLoad').onclick=()=>{
+  try{const arr=JSON.parse($('xTxt').value);if(!Array.isArray(arr))throw 0;
+    const ids=new Set(rides.map(r=>String(r.id)));let n=0;arr.forEach(r=>{if(r&&r.date&&r.dur&&!ids.has(String(r.id))){rides.push(r);n++}});
+    persist();renderRec();renderReady();$('xTxt').value='';$('xBox').hidden=true;toast(`還原完成，新增 ${n} 筆（重複的會略過）。`)}
+  catch(e){toast('文字格式不對，請貼上之前「複製備份文字」得到的內容。',true)}
+};
+
+/* ---------- Android App 模式：藍牙和課表交給 App 的背景服務 ---------- */
+if(NAT){
+  $('bgRow').hidden=true;
+  $('verTxt').textContent='App 版：切到別的 App，課表也會照常換阻力。資料只存在這支手機裡，偶爾備份比較安心。';
+  window.onNative=m=>{
+    if(m.t==='data'){onData(m.d);return}
+    if(m.t==='status'){
+      natConn=m.s==='connected';devLabel=m.name||'Fitable';
+      if(natConn)setConn('on',devLabel);
+      else if(m.s==='lost')setConn('lost');
+      else if(m.s==='scanning'||m.s==='connecting')setConn('busy');
+      else setConn('off');
+      if(m.s==='connected')toast('連上了！開始踩就會自動計時。');
+      else if(m.s==='error')toast((m.msg||'連線失敗')+'。請確認手機藍牙與「附近的裝置」權限已開、單車已踩醒。',true);
+      else if(m.s==='lost')toast(m.msg||'連線中斷，回來踩一下會自動接上。');
+      return}
+    if(m.t==='prog'&&P&&P.nat){P.nt=m.t2;if(m.done)stopProg(`「${P.prog.name}」完成了！可以按「結束並儲存」。`,true);else progTick()}
+  };
+  try{const st=JSON.parse(Native.state()||'{}');
+    if(st.connected){natConn=true;devLabel=st.name||'Fitable';setConn('on',devLabel)}
+    if(st.progRun&&st.prog){
+      S=S||newSession();riding=true;
+      P={prog:{name:st.prog.name,type:'res',segs:st.prog.segs.map(x=>({name:x.name,sec:x.sec,val:x.lvl}))},nat:true,nt:st.progT||0,idx:-1,warned:-1};
+      S.prog=st.prog.name;$('mName').textContent=st.prog.name;$('stopProg').hidden=false;$('pBox').hidden=false;showView();progTick()}
+  }catch(e){}
+}
+
+document.querySelectorAll('.dtabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.side===side));
+renderStyles();renderReady();renderRec();setConn(connState==='on'?'on':connState,devLabel);showView();
 }
 </script>
 </body>

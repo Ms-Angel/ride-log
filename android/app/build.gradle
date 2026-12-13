@@ -8,8 +8,8 @@ android {
         applicationId 'tw.angel.ridelog'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
     signingConfigs {
         // 固定的簽章檔：每次重新打包都能直接覆蓋安裝，資料不會不見
