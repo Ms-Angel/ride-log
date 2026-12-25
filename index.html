@@ -92,6 +92,9 @@ body[data-tab=rec] #rec,body[data-tab=set] #set{display:block}
 .stepper .v{min-width:110px;text-align:center}
 .stepper .v b{font-family:"Barlow Condensed",sans-serif;font-size:40px;line-height:1;color:var(--res)}
 .plist{display:flex;flex-direction:column;gap:8px}
+.dur{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+.dur button{flex:none;min-height:36px;padding:0 14px;font-size:14px;border-radius:999px;box-shadow:none}
+.dur button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:700}
 .pc{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 14px;min-height:58px;width:100%}
 .pc .t{font-weight:700;line-height:1.3}
 .pc small{display:block;color:var(--mute);font-size:13px;font-weight:400}
@@ -111,6 +114,7 @@ body[data-tab=rec] #rec,body[data-tab=set] #set{display:block}
       <div class="stepper"><button id="slMinus" aria-label="起始阻力減一">−</button><div class="v">Lv.<b class="num" id="slV">4</b></div><button id="slPlus" aria-label="起始阻力加一">＋</button></div>
     </div>
     <div id="progPick" hidden>
+      <div class="dur" id="dur"><button data-d="0">全部</button><button data-d="10">10 分</button><button data-d="15">15 分</button><button data-d="20">20 分</button><button data-d="30">30 分</button></div>
       <div class="plist" id="plist"></div>
       <div class="prow"><button class="ghost" id="openEd">＋ 編輯／新增課表</button></div>
     </div>
@@ -137,6 +141,12 @@ body[data-tab=rec] #rec,body[data-tab=set] #set{display:block}
 [data-style=swiss] .pbox{border-width:1px 0;border-radius:0}
 .pbox .l{display:flex;justify-content:space-between;gap:8px;font-size:15px}
 .pbox .l b{font-weight:700}
+.ptgt{display:block;margin-top:8px;padding:8px 10px;border-radius:calc(var(--r)/1.6);background:var(--card2);font-size:15px}
+.ptgt b{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700}
+.ptgt .ok{color:var(--good)}.ptgt .lo,.ptgt .hi{color:var(--res)}
+.ptgt small{color:var(--mute);font-size:13px}
+#pTgtA{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap}
+#pTgtB{display:block;margin-top:2px}
 .pbar{display:block;width:100%;height:32px;margin-top:8px}
 .pwarn{margin-top:8px;font-weight:700;color:var(--acc);font-size:15px}
 [data-style=hardware] .pwarn,[data-style=swiss] .pwarn{color:var(--res)}
@@ -162,6 +172,7 @@ body[data-tab=rec] #rec,body[data-tab=set] #set{display:block}
     </div>
     <div class="pbox" id="pBox" hidden>
       <div class="l"><span id="pSeg">第 1/5 段・暖身</span><span>剩 <b class="num" id="pRem">00:00</b></span></div>
+      <div class="ptgt" id="pTgt" hidden><span id="pTgtA"></span><span id="pTgtB"></span></div>
       <svg class="pbar" id="pBar" aria-label="課表進度"></svg>
       <div class="pwarn" id="pWarn" hidden></div>
     </div>
@@ -315,6 +326,8 @@ button.sure{color:#fff!important;background:#D9381E!important;border-color:#D938
 .edc .b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 .edc .b label{font-size:12px;color:var(--mute)}
 .edc input{padding:8px}
+.edc .c{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:6px;margin-top:6px}
+.edc .c label{font-size:12px;color:var(--mute)}
 .edact{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .edact button{flex:1 1 120px}
 </style>
@@ -572,12 +585,27 @@ const BUILT=[
  {id:'b2',type:'res',name:'10 分鐘小間歇',segs:[['暖身',m2(2),4],['用力',30,12],['放輕鬆',60,4],['用力',30,12],['放輕鬆',60,4],['用力',30,12],['放輕鬆',60,4],['用力',30,12],['放輕鬆',60,4],['收操',m2(2),3]]},
  {id:'b3',type:'res',name:'漸進加重 10 分鐘',segs:[['暖身',m2(2),3],['加一點',m2(2),5],['再加一點',m2(2),7],['放輕鬆',m2(1),3],['最後衝',m2(2),8],['收操',m2(1),2]]},
  {id:'b4',type:'grade',name:'小山丘',segs:[['平路',m2(2),0],['緩坡',m2(2),2],['爬坡',m2(2),4],['山頂喘口氣',m2(1),0],['下坡',m2(2),-2],['平路收操',m2(1),0]]},
- {id:'b5',type:'grade',name:'波浪路',segs:[['平路',m2(1),0],['小坡',90,2],['平路',m2(1),0],['中坡',90,3],['平路',m2(1),0],['大坡',90,4],['下坡',90,-2],['平路收操',m2(1),0]]}
-].map(p=>({...p,segs:p.segs.map(([name,sec,val])=>({name,sec,val}))}));
+ {id:'b5',type:'grade',name:'波浪路',segs:[['平路',m2(1),0],['小坡',90,2],['平路',m2(1),0],['中坡',90,3],['平路',m2(1),0],['大坡',90,4],['下坡',90,-2],['平路收操',m2(1),0]]},
+/* 以下為 2026-12 新增：[段名, 秒數, 阻力或坡度, 踏頻下限, 踏頻上限, 體感 1–10] */
+ {id:'n1',type:'res',name:'輕鬆有氧 10',segs:[['暖身',m2(2),3,65,75,3],['有氧',m2(6),5,70,80,4],['收操',m2(2),2,60,70,2]]},
+ {id:'n2',type:'res',name:'踏頻喚醒 10',segs:[['暖身',m2(2),3,65,75,3],['慢踩',60,4,60,65,3],['快踩',60,4,80,85,4],['慢踩',60,4,60,65,3],['快踩',60,4,80,85,4],['慢踩',60,4,60,65,3],['快踩',60,4,80,85,4],['收操',m2(2),2,60,70,2]]},
+ {id:'n4',type:'res',name:'有氧 15',segs:[['暖身',m2(3),3,65,75,3],['有氧',m2(4),5,70,80,4],['放輕鬆',m2(1),3,65,75,3],['有氧加一點',m2(4),6,70,80,4],['收操',m2(3),2,60,70,2]]},
+ {id:'n5',type:'res',name:'金字塔 15',segs:[['暖身',m2(3),3,65,75,3],['爬一階',m2(1),6,70,80,5],['喘口氣',m2(1),4,65,75,3],['最高階',m2(2),7,65,75,6],['喘口氣',m2(2),4,65,75,3],['下一階',m2(1),6,70,80,5],['有氧',m2(2),5,70,80,4],['收操',m2(3),2,60,70,2]]},
+ {id:'n7',type:'res',name:'有氧 20',segs:[['暖身',m2(4),3,65,75,3],['有氧',m2(5),5,70,80,4],['放輕鬆',m2(1),4,65,75,3],['有氧加一點',m2(6),6,70,80,4],['收操',m2(4),2,60,70,2]]},
+ {id:'n8',type:'res',name:'間歇 20',segs:[['暖身',m2(4),3,65,75,3],['節奏',m2(2),8,65,75,6],['恢復',m2(2),4,65,75,3],['節奏',m2(2),8,65,75,6],['恢復',m2(2),4,65,75,3],['節奏',m2(2),8,65,75,6],['恢復',m2(2),4,65,75,3],['有氧',m2(2),5,70,80,4],['收操',m2(2),2,60,70,2]]},
+ {id:'n10',type:'res',name:'有氧 30',segs:[['暖身',m2(5),3,65,75,3],['有氧',m2(10),5,70,80,4],['有氧加一點',m2(10),6,70,80,4],['收操',m2(5),2,60,70,2]]},
+ {id:'n6',type:'grade',name:'爬坡 15',segs:[['平路',m2(3),0,65,75,3],['緩坡',m2(3),2,65,75,4],['爬坡',m2(2),3,60,70,5],['平路',m2(1),0,65,75,3],['陡一點',m2(2),4,60,70,6],['下坡',m2(2),-2,70,80,2],['平路收操',m2(2),0,60,70,2]]},
+ {id:'n9',type:'grade',name:'爬坡 20',segs:[['平路',m2(3),0,65,75,3],['緩坡',m2(2),2,65,75,4],['山頂喘口氣',m2(1),0,65,75,3],['爬坡',m2(3),3,60,70,5],['陡坡',m2(2),5,60,70,7],['下坡',m2(2),-2,70,80,2],['小坡',m2(3),2,65,75,4],['下坡',m2(2),-1,70,80,2],['平路收操',m2(2),0,60,70,2]]}
+].map(p=>({...p,segs:p.segs.map(([name,sec,val,c1,c2,rpe])=>({name,sec,val,...(c1?{cad:[c1,c2]}:{}),...(rpe?{rpe}:{})}))}));
+const TALK=r=>r<=3?'可以輕鬆聊天':r<=4?'能講完整句子':r<=6?'只能講短句':'只能講幾個字';
+const tgtText=sg=>[sg.cad?`踏頻 ${sg.cad[0]}–${sg.cad[1]}`:'',sg.rpe?`體感 ${sg.rpe}/10`:''].filter(Boolean).join('・');
 const g2r=g=>clampLv(2+2*g);   /* 坡度→阻力：1%≈4、3%≈8、6%≈14 */
 const lvlOf=(p,sg)=>p.type==='res'?clampLv(sg.val):g2r(sg.val);
 const total=p=>p.segs.reduce((a,x)=>a+x.sec,0);
+let durF=ld('ridelog.dur',0);
+const durOf=p=>{const m=total(p)/60;return m<=12?10:m<=17?15:m<=24?20:30};
 const progs=()=>[...BUILT,...customs].filter(p=>p.type===mode);
+const shown=()=>progs().filter(p=>!durF||durOf(p)===durF);
 const curProg=()=>progs().find(p=>p.id===sel[mode])||progs()[0];
 let P=null;
 const pT=()=>P?(P.nat?P.nt:curMoving()-P.t0):0;
@@ -605,10 +633,14 @@ function progTick(){
   if(i!==P.idx){P.idx=i;tgtLv=lvlOf(p,p.segs[i]);tgtAt=Date.now();if(!P.nat){buzz(600);applySeg()}}
   const sg=p.segs[i],rem=a+sg.sec-t,nx=p.segs[i+1];
   $('pSeg').textContent=`第 ${i+1}/${p.segs.length} 段・${sg.name}`;
+  $('pTgt').hidden=!(sg.cad||sg.rpe);
+  if(sg.cad||sg.rpe){const c=S?Math.round(S.cad):0,st=!sg.cad||!pedaling()?'':c<sg.cad[0]?'lo':c>sg.cad[1]?'hi':'ok';
+    $('pTgtA').innerHTML=sg.cad?`<span>踏頻 <b>${sg.cad[0]}–${sg.cad[1]}</b></span><span class="${st}">現在 ${pedaling()?c:'—'}${st==='lo'?' ↑ 踩快一點':st==='hi'?' ↓ 慢一點':st==='ok'?' ✓':''}</span>`:'';
+    $('pTgtB').innerHTML=sg.rpe?`<small>體感 ${sg.rpe}/10・${TALK(sg.rpe)}</small>`:''}
   $('pRem').textContent=hms(Math.ceil(rem));
   const warn=!!nx&&rem<=5.5;
   $('pBox').classList.toggle('warn',warn);$('pWarn').hidden=!warn;
-  if(warn){const cl=lvlOf(p,sg),nl=lvlOf(p,nx);$('pWarn').textContent=`⚡ ${Math.ceil(rem)} 秒後 → ${nx.name} ${nl>cl?'↑':nl<cl?'↓':'→'} Lv.${nl}`;
+  if(warn){const cl=lvlOf(p,sg),nl=lvlOf(p,nx);$('pWarn').textContent=`⚡ ${Math.ceil(rem)} 秒後 → ${nx.name} ${nl>cl?'↑':nl<cl?'↓':'→'} Lv.${nl}${nx.cad?`・踏頻 ${nx.cad[0]}–${nx.cad[1]}`:''}`;
     if(P.warned!==i){P.warned=i;if(!P.nat)buzz(300)}}
   drawPBar();renderRes();
 }
@@ -691,12 +723,15 @@ function renderReady(){
   $('freeCard').hidden=mode!=='free';$('progPick').hidden=mode==='free';
   $('slV').textContent=pref.startLv;
   if(mode!=='free'){const cp=curProg();
-    $('plist').innerHTML=progs().map(p=>{const ls=p.segs.map(s=>lvlOf(p,s)),mn=Math.min(...ls),mx=Math.max(...ls);
-      return `<button class="pc" data-id="${esc(p.id)}" aria-pressed="${p.id===cp.id}"><span><span class="t">${esc(p.name)}</span><small>${Math.round(total(p)/60)} 分鐘・${p.type==='res'?'阻力':'坡度換算阻力'} ${mn===mx?mn:mn+'–'+mx}${p.id[0]==='c'?'・自訂':''}</small></span><svg viewBox="0 0 56 20">${barsSvg(p,56,20,{mono:1,fit:1})}</svg></button>`}).join('')}
+    [...$('dur').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===durF));
+    const list=shown();
+    $('plist').innerHTML=(list.length?'':'<p class="empty" style="padding:12px 0">這個時長還沒有課表，可以用下面的按鈕新增。</p>')+list.map(p=>{const ls=p.segs.map(s=>lvlOf(p,s)),mn=Math.min(...ls),mx=Math.max(...ls);
+      return `<button class="pc" data-id="${esc(p.id)}" aria-pressed="${p.id===cp.id}"><span><span class="t">${esc(p.name)}</span><small>${Math.round(total(p)/60)} 分鐘・${p.type==='res'?'阻力':'坡度換算阻力'} ${mn===mx?mn:mn+'–'+mx}${p.segs.some(x=>x.cad||x.rpe)?'・有踏頻提示':''}${p.id[0]==='c'?'・自訂':''}</small></span><svg viewBox="0 0 56 20">${barsSvg(p,56,20,{mono:1,fit:1})}</svg></button>`}).join('')}
   const wk=agg(weekStart()).km;$('wkKm').textContent=wk.toFixed(1);
   $('streakB').innerHTML=`連續 <b>${streak()}</b> 天`;
   renderGo();
 }
+$('dur').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;durF=+b.dataset.d;sv('ridelog.dur',durF);renderReady()};
 $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;mode=b.dataset.m;sv('ridelog.mode',mode);renderReady()};
 $('plist').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;sel[mode]=b.dataset.id;sv('ridelog.sel',sel);renderReady()};
 
@@ -803,16 +838,19 @@ function drawPrev(){const s=$('edPrev'),W=s.clientWidth||300,H=s.clientHeight||7
 function renderRows(){
   const vl=ED.type==='res'?'阻力 1–32':'坡度 %';
   $('edRows').innerHTML=ED.segs.map((x,i)=>`<div class="edc" data-i="${i}"><div class="a"><input data-k="name" value="${esc(x.name)}" aria-label="段落名稱"><button data-x="${i}" aria-label="刪除這段">✕</button></div>
-    <div class="b"><div><label>分</label><input data-k="m" type="number" inputmode="numeric" min="0" value="${Math.floor(x.sec/60)}"></div><div><label>秒</label><input data-k="s" type="number" inputmode="numeric" min="0" max="59" value="${x.sec%60}"></div><div><label>${vl}</label><input data-k="val" type="number" inputmode="decimal" value="${x.val}"></div></div></div>`).join('');
+    <div class="b"><div><label>分</label><input data-k="m" type="number" inputmode="numeric" min="0" value="${Math.floor(x.sec/60)}"></div><div><label>秒</label><input data-k="s" type="number" inputmode="numeric" min="0" max="59" value="${x.sec%60}"></div><div><label>${vl}</label><input data-k="val" type="number" inputmode="decimal" value="${x.val}"></div></div>
+    <div class="c"><div><label>踏頻（選填）</label><input data-k="cad" inputmode="numeric" placeholder="例如 70-80" value="${x.cad?x.cad.join('-'):''}"></div><div><label>體感 1–10（選填）</label><input data-k="rpe" type="number" inputmode="numeric" min="1" max="10" value="${x.rpe||''}"></div></div></div>`).join('');
   requestAnimationFrame(drawPrev);
 }
 $('edRows').oninput=e=>{const r=e.target.closest('.edc');if(!r)return;const x=ED.segs[+r.dataset.i],k=e.target.dataset.k,v=e.target.value;
   if(k==='name')x.name=v;else if(k==='val')x.val=parseFloat(v)||0;
+  else if(k==='cad'){const m=v.match(/(\d+)\D+(\d+)/)||v.match(/(\d+)/);x.cad=m?[+m[1],+(m[2]||m[1])].sort((a,b)=>a-b):null}
+  else if(k==='rpe'){const n=parseInt(v);x.rpe=n>=1&&n<=10?n:null}
   else{const q=r.querySelectorAll('.b input');x.sec=Math.max(0,(parseInt(q[0].value)||0)*60+Math.min(59,parseInt(q[1].value)||0))}
   drawPrev()};
 $('edRows').onclick=e=>{const b=e.target.closest('[data-x]');if(!b||ED.segs.length<2)return;ED.segs.splice(+b.dataset.x,1);renderRows()};
 $('edAdd').onclick=()=>{ED.segs.push({name:'新段落',sec:60,val:ED.type==='res'?4:0});renderRows()};
-const cleanSegs=()=>ED.segs.filter(x=>x.sec>0).map(x=>({name:x.name.trim()||'段落',sec:x.sec,val:ED.type==='res'?clampLv(x.val):Math.max(-10,Math.min(15,x.val))}));
+const cleanSegs=()=>ED.segs.filter(x=>x.sec>0).map(x=>({name:x.name.trim()||'段落',sec:x.sec,val:ED.type==='res'?clampLv(x.val):Math.max(-10,Math.min(15,x.val)),...(x.cad?{cad:x.cad}:{}),...(x.rpe?{rpe:x.rpe}:{})}));
 $('edSave').onclick=()=>{const segs=cleanSegs();if(!segs.length){toast('至少要有一段時間大於 0。',true);return}
   const p={id:'c'+Date.now(),type:ED.type,name:$('edName').value.trim()||'我的課表',segs};customs.push(p);sv('ridelog.progs',customs);sel[mode]=p.id;sv('ridelog.sel',sel);
   closeSheet('edSheet');renderReady();toast(`已存成「${p.name}」。`)};
